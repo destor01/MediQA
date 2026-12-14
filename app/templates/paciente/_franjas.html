@@ -1,0 +1,15 @@
+{# Fragmento reutilizable: intercambiable vía htmx (hx-get="/paciente/agendar/franjas") #}
+{% if franjas %}
+<div class="slots" data-slots="franja-sel">
+  {% for f in franjas %}
+  <button type="button" class="slot" data-valor="{{ f.valor }}" {% if not f.libre %}disabled{% endif %}>
+    {{ f.etiqueta }}
+  </button>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" style="padding:24px 10px">
+  <div class="t">Sin disponibilidad este día</div>
+  <div class="d">El profesional no atiende teleconsultas en la fecha seleccionada. Elija otro día.</div>
+</div>
+{% endif %}

@@ -1,0 +1,97 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Detalle de consulta{% endblock %}
+{% block page_title %}Consulta del {{ consulta.inicio_real | fecha_corta }}{% endblock %}
+{% block page_sub %}{{ consulta.cita.medico.nombre_completo }} · {{ consulta.duracion_texto }}{% endblock %}
+{% block content_class %}narrow{% endblock %}
+{% block topbar_actions %}
+<button class="btn btn-secondary btn-sm no-print" onclick="window.print()">{{ I.icon('download') }} Imprimir</button>
+<a class="btn btn-ghost btn-sm no-print" href="/paciente/historial">{{ I.icon('arrow-left') }} Historial</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="card">
+    <div class="card-head"><h3>Registro clínico</h3>
+      <span class="badge ok">{{ I.icon('check') }} Validado por el médico</span></div>
+    <div class="card-body">
+      {% if registro %}
+      <table class="data" style="margin:-6px 0">
+        <tr><td class="muted" style="width:180px;vertical-align:top">Motivo de consulta</td>
+            <td>{{ registro.motivo or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Síntomas</td>
+            <td>{{ registro.sintomas or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Antecedentes</td>
+            <td>{{ registro.antecedentes or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Impresión clínica</td>
+            <td><b>{{ registro.diagnostico or '—' }}</b></td></tr>
+        <tr><td class="muted" style="vertical-align:top">Indicaciones</td>
+            <td>{{ registro.indicaciones or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Seguimiento</td>
+            <td>{{ registro.seguimiento or '—' }}</td></tr>
+      </table>
+      {% else %}<div class="empty" style="padding:24px"><div class="t">Sin registro clínico</div></div>{% endif %}
+    </div>
+  </div>
+
+  {% if registro and registro.recetas %}
+  {% for r in registro.recetas %}
+  <div class="receta">
+    <div class="receta-head">
+      <div>
+        <div class="n">Receta digital</div>
+        <div class="s mono">{{ r.codigo_qr }}</div>
+        <div class="s" style="margin-top:7px">{{ consulta.cita.medico.nombre_completo }} ·
+          Colegiado {{ consulta.cita.medico.num_colegiado }}</div>
+        <div class="s">Emitida el {{ r.emitida_en | fecha_corta }}</div>
+      </div>
+      <div class="center">
+        <div class="receta-qr"><img src="/receta/{{ r.codigo_qr }}/qr.png" alt="Código QR de verificación"></div>
+        <div class="s" style="font-size:10.5px;margin-top:5px">Verificación</div>
+      </div>
+    </div>
+    {% for m in r.medicamentos %}
+    <div class="med-row">
+      <div><div class="m">{{ m.medicamento }}</div>
+        <div class="p">{{ m.dosis }} · {{ m.frecuencia }}</div></div>
+      <div class="right"><span class="badge">{{ m.duracion }}</span></div>
+    </div>
+    {% endfor %}
+    {% if r.indicaciones %}
+    <div style="padding:13px 18px;background:var(--surface-2);font-size:13px" class="muted">
+      {{ r.indicaciones }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if resumen %}
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Resumen de la consulta</h3>
+      <div class="hint">Revisado y aprobado por {{ analisis.revisor.nombre_completo if analisis.revisor }}
+        el {{ analisis.revisado_en | fecha_corta }}</div>
+    </div></div>
+    <div class="card-body">
+      <div class="ia-note mb16">{{ I.icon('sparkles') }}<div>
+        Este resumen fue redactado a partir de la transcripción de la consulta y aprobado por su
+        médico antes de incorporarse a su historial.
+      </div></div>
+      {% for clave, titulo, contenido in resumen %}
+      <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div class="eyebrow mb8">{{ titulo }}</div>
+        <div style="font-size:13.5px">{{ contenido }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% elif analisis %}
+  <div class="alert info">{{ I.icon('info') }}<div>
+    <div class="title">Resumen en revisión</div>
+    El borrador generado a partir de esta consulta aún está pendiente de revisión médica.
+    Se mostrará aquí una vez aprobado.
+  </div></div>
+  {% endif %}
+
+</div>
+{% endblock %}

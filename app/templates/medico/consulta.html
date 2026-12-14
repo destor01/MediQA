@@ -1,0 +1,331 @@
+{% extends "medico/_base.html" %}
+{% block title %}Consulta{% endblock %}
+{% block page_title %}{{ cita.paciente.nombre_completo }}{% endblock %}
+{% block page_sub %}
+{% if cita.paciente.edad %}{{ cita.paciente.edad }} años · {% endif %}
+{{ cita.tipo_consulta.nombre if cita.tipo_consulta }} · cita de las {{ cita.fecha_hora | hora }}
+{% endblock %}
+{% block topbar_actions %}
+<span id="estado-guardado" class="dim" style="font-size:12px"></span>
+{% if consulta.estado == 'en_curso' %}
+<form method="post" action="/medico/consulta/{{ cita.id }}/finalizar" id="form-finalizar"
+      data-confirmar="¿Finalizar la consulta? Se cerrará el registro y se ejecutará el análisis de calidad.">
+  <button class="btn btn-danger btn-sm" type="submit">Finalizar consulta</button>
+</form>
+{% elif consulta.estado == 'pendiente' %}
+<form method="post" action="/medico/consulta/{{ cita.id }}/iniciar">
+  <button class="btn btn-ok btn-sm" type="submit">{{ I.icon('video') }} Iniciar consulta</button>
+</form>
+{% endif %}
+<a class="btn btn-ghost btn-sm" href="/medico">{{ I.icon('arrow-left') }} Agenda</a>
+{% endblock %}
+
+{% block content %}
+{% set k = cita.consentimiento %}
+<div class="grid split-consulta">
+
+  <!-- ============================ Columna izquierda ============================ -->
+  <div class="stack">
+
+    <div class="card flush">
+      {% set sala_activa = consulta.estado == 'en_curso' %}
+      <div class="video-stage" {% if sala_activa %}data-sala="{{ cita.id }}" data-rol="medico" data-ice='{{ ICE_JSON }}'{% if k and k.permite_analisis %} data-grabar="/medico/consulta/{{ cita.id }}/audio"{% endif %}{% endif %}>
+        {% if sala_activa %}<video class="remote-video" autoplay playsinline></video>{% endif %}
+        {% if consulta.estado == 'en_curso' and k and k.permite_analisis %}
+          <div class="rec"><i></i> <span data-grabacion-estado>Grabando · análisis autorizado</span></div>
+        {% elif consulta.estado == 'en_curso' %}
+          <div class="rec" style="background:rgba(10,20,46,.72)">Sin grabación · consentimiento no otorgado</div>
+        {% endif %}
+        {% if inicio_ts %}
+          <div class="timer mono" data-timer-desde="{{ inicio_ts }}">00:00</div>
+        {% endif %}
+        <div class="remote">
+          <div class="avatar cyan">{{ cita.paciente.nombres[0] }}{{ cita.paciente.apellidos[0] }}</div>
+          <div class="n">{{ cita.paciente.nombre_completo }}</div>
+          <div class="s">
+            {% if consulta.estado == 'en_curso' %}Preparando cámara y micrófono…
+            {% elif consulta.estado == 'finalizada' %}Consulta finalizada
+            {% else %}Pulse «Iniciar consulta» para abrir la sala; el paciente recibirá el aviso por Telegram{% endif %}
+          </div>
+        </div>
+        <div class="self">{% if sala_activa %}<video class="self-video" autoplay playsinline muted></video>{% endif %}Su cámara</div>
+      </div>
+      <div class="video-controls">
+        <button class="vc" type="button" data-vc-mic title="Micrófono">{{ I.icon('mic') }}</button>
+        <button class="vc" type="button" data-vc-cam title="Cámara">{{ I.icon('cam') }}</button>
+        {% if consulta.proveedor == 'Google Meet' and consulta.enlace_sesion %}
+        <a class="vc" href="{{ consulta.enlace_sesion }}" target="_blank" rel="noopener" title="Abrir respaldo en Google Meet">
+          {{ I.icon('video') }}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Registro clínico — RF-14 a RF-19 -->
+    <div class="card">
+      <div class="card-head"><div>
+        <h3>Registro clínico</h3>
+        <div class="hint">Se guarda automáticamente mientras escribe.</div>
+      </div></div>
+      <form data-autosave="/medico/consulta/{{ cita.id }}/registro"
+            data-autosave-estado="#estado-guardado">
+        <div class="card-body">
+          <div class="field"><label for="motivo">Motivo de consulta</label>
+            <textarea id="motivo" name="motivo" rows="2">{{ registro.motivo or '' }}</textarea></div>
+
+          <div class="field-row">
+            <div class="field"><label for="sintomas">Síntomas y observaciones</label>
+              <textarea id="sintomas" name="sintomas" rows="4">{{ registro.sintomas or '' }}</textarea></div>
+            <div class="field"><label for="antecedentes">Antecedentes relevantes</label>
+              <textarea id="antecedentes" name="antecedentes" rows="4">{{ registro.antecedentes or '' }}</textarea></div>
+          </div>
+
+          <div class="field"><label for="diagnostico">Diagnóstico o impresión clínica</label>
+            <textarea id="diagnostico" name="diagnostico" rows="2">{{ registro.diagnostico or '' }}</textarea></div>
+
+          <div class="field-row">
+            <div class="field"><label for="indicaciones">Indicaciones y plan de manejo</label>
+              <textarea id="indicaciones" name="indicaciones" rows="4">{{ registro.indicaciones or '' }}</textarea></div>
+            <div class="field"><label for="seguimiento">Seguimiento y criterios de retorno</label>
+              <textarea id="seguimiento" name="seguimiento" rows="4">{{ registro.seguimiento or '' }}</textarea></div>
+          </div>
+
+          <label class="check" style="margin-bottom:0">
+            <input type="checkbox" name="requiere_presencial" value="1"
+                   {% if consulta.requiere_presencial %}checked{% endif %}>
+            <div><div class="t">El paciente requiere atención presencial o de emergencia</div>
+              <div class="d">Marca la consulta como derivada. Queda registrado en el historial del
+                paciente y en el reporte de calidad.</div></div>
+          </label>
+        </div>
+      </form>
+    </div>
+
+    <!-- Receta digital — RF-20 a RF-22 -->
+    <div class="card">
+      <div class="card-head"><div>
+        <h3>Receta digital</h3>
+        <div class="hint">Se genera con un código QR que permite verificar el registro.</div>
+      </div></div>
+      <form method="post" action="/medico/consulta/{{ cita.id }}/receta">
+        <div class="card-body">
+          <div data-repetir data-repetir-boton="#agregar-med">
+            <div data-fila class="med-fila">
+              <div class="field"><label>Medicamento</label>
+                <input name="medicamento" placeholder="Ej.: Ibuprofeno 400 mg"></div>
+              <div class="field"><label>Dosis</label>
+                <input name="dosis" placeholder="1 comprimido"></div>
+              <div class="field"><label>Frecuencia</label>
+                <input name="frecuencia" placeholder="Cada 8 horas"></div>
+              <div class="field"><label>Duración</label>
+                <input name="duracion" placeholder="5 días"></div>
+              <button class="btn btn-ghost btn-sm quitar" data-quitar-fila type="button"
+                      title="Quitar medicamento">{{ I.icon('minus') }}</button>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="agregar-med" type="button">
+            {{ I.icon('plus') }} Agregar medicamento</button>
+
+          <div class="field mt16"><label for="indicaciones_receta">Indicaciones de la receta</label>
+            <input id="indicaciones_receta" name="indicaciones_receta"
+                   placeholder="Ej.: tomar con alimentos, suspender si hay molestia gástrica"></div>
+        </div>
+        <div class="card-foot">
+          <button class="btn btn-primary" type="submit">{{ I.icon('qr') }} Emitir receta</button>
+        </div>
+      </form>
+
+      {% if registro.recetas %}
+      <div class="card-body" style="border-top:1px solid var(--border);background:var(--surface-2)">
+        <div class="eyebrow mb8">Recetas emitidas en esta consulta</div>
+        {% for r in registro.recetas %}
+        <div class="row" style="padding:7px 0">
+          <img src="/receta/{{ r.codigo_qr }}/qr.png" width="38" height="38" alt="QR"
+               style="border:1px solid var(--border);border-radius:5px;background:#fff;padding:2px">
+          <div class="grow">
+            <div style="font-weight:600;font-size:13px">
+              {{ r.medicamentos | map(attribute='medicamento') | join(', ') }}</div>
+            <div class="mono dim" style="font-size:11.5px">{{ r.codigo_qr }}</div>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="/receta/{{ r.codigo_qr }}" target="_blank">Verificar</a>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- ============================ Columna derecha ============================= -->
+  <div class="stack">
+
+    <!-- Pre-consulta: cuestionario del paciente + análisis asistido -->
+    <div class="card preconsulta" id="preconsulta">
+      <div class="card-head"><div>
+        <h3>Pre-consulta</h3>
+        <div class="hint">Cuestionario del paciente y análisis previo{% if pre and pre.analisis_origen == 'claude' %} con IA{% endif %}</div>
+      </div>
+        {% if pre and pre.alarma %}<span class="badge danger">{{ I.icon('alert') }} Alarma</span>
+        {% elif pre %}<span class="badge violet">Lista</span>{% endif %}
+      </div>
+      <div class="card-body">
+      {% if not pre %}
+        <p class="muted mb0" style="font-size:13px">El paciente no respondió el cuestionario previo.
+          Motivo indicado al reservar: <em>{{ cita.motivo or 'sin motivo' }}</em>.</p>
+      {% elif not pre_analisis %}
+        <p class="muted mb8" style="font-size:13px">{% if pre.analisis_estado == 'error' %}No se pudo generar el análisis.{% else %}Generando el análisis previo…{% endif %}</p>
+        <form method="post" action="/medico/consulta/{{ cita.id }}/preconsulta/analizar">
+          <button class="btn btn-secondary btn-sm" type="submit">Generar ahora</button></form>
+      {% else %}
+        {% set a = pre_analisis %}
+        {% if a.alertas %}
+        <div class="alert danger" style="padding:10px 12px;font-size:12.5px">{{ I.icon('alert') }}<div>
+          {% for x in a.alertas %}<div>{{ x }}</div>{% endfor %}</div></div>
+        {% endif %}
+        <p style="font-size:13.5px" class="{{ 'mt12' if a.alertas }} mb0">{{ a.resumen }}</p>
+        {% if a.apto_teleconsulta and a.apto_teleconsulta != 'si' %}
+          <div class="mt8"><span class="badge warn">Aptitud para teleconsulta: {{ a.apto_teleconsulta }}</span></div>
+        {% endif %}
+        {% if a.hipotesis %}
+        <div class="seccion"><div class="seccion-t">Hipótesis a valorar · no diagnóstico</div>
+          <ul>{% for h in a.hipotesis %}<li><strong>{{ h.nombre }}</strong>{% if h.justificacion %} — {{ h.justificacion }}{% endif %}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if a.preguntas_sugeridas %}
+        <div class="seccion"><div class="seccion-t">Preguntas sugeridas</div>
+          <ul>{% for q in a.preguntas_sugeridas %}<li>{{ q }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if a.datos_faltantes %}
+        <div class="seccion"><div class="seccion-t">Falta confirmar</div>
+          <ul>{% for q in a.datos_faltantes %}<li>{{ q }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if a.observaciones %}<p class="dim mt12 mb0" style="font-size:12px">{{ a.observaciones }}</p>{% endif %}
+      {% endif %}
+      {% if pre %}
+        <details><summary>Ver respuestas del paciente</summary>
+          <dl>{% for preg, resp in pre_respuestas %}<dt>{{ preg }}</dt><dd>{{ resp }}</dd>{% endfor %}</dl>
+        </details>
+        <div class="ia-note mt12">{{ I.icon('shield') }}<div>
+          {% if pre.analisis_origen == 'claude' %}Generado por IA a partir de las respuestas del paciente.{% else %}Resumen automático de las respuestas del paciente.{% endif %}
+          Es orientativo y requiere su valoración clínica; no se guarda en el historial.
+        </div></div>
+      {% endif %}
+      </div>
+    </div>
+
+    <!-- Consentimiento -->
+    <div class="card">
+      <div class="card-body tight">
+        {% if k and k.permite_analisis %}
+          <div class="row" style="gap:9px">
+            <span class="badge ok">{{ I.icon('check') }} Consentimiento completo</span>
+            <span class="dim" style="font-size:12px">{{ k.otorgado_en | fecha_corta }}</span>
+          </div>
+        {% elif k and k.vigente %}
+          <div class="alert warn" style="padding:10px 12px;font-size:12.5px">{{ I.icon('alert') }}<div>
+            Consentimiento parcial: no se ejecutará el análisis de calidad.</div></div>
+        {% else %}
+          <div class="alert info" style="padding:10px 12px;font-size:12.5px">{{ I.icon('info') }}<div>
+            El paciente no autorizó grabación ni análisis. La consulta se desarrolla con normalidad
+            y no se generará reporte de QA.</div></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Checklist en vivo -->
+    <div class="card flush">
+      <div class="card-head"><div>
+        <h3>Protocolo {{ cita.tipo_consulta.codigo if cita.tipo_consulta }}</h3>
+        <div class="hint">Marque lo que vaya cubriendo · <b id="checklist-contador">0 de 0</b></div>
+      </div></div>
+      {% if items %}
+      <div class="live-check" data-checklist-url="/medico/consulta/{{ cita.id }}/checklist"
+           data-contador="#checklist-contador">
+        {% for it in items %}
+        <label class="item {% if it.id in marcados %}done{% endif %}">
+          <input type="checkbox" value="{{ it.id }}" {% if it.id in marcados %}checked{% endif %}>
+          <div class="t">
+            <span class="tag">{{ it.codigo }}</span>
+            {% if it.categoria == 'critico' %}<span class="badge critical">Crítico</span>{% endif %}
+            <div style="margin-top:3px">{{ it.texto }}</div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="card-foot" style="display:block">
+        <p class="dim mb0" style="font-size:11.5px">
+          Estas marcas son suyas y prevalecen sobre lo que detecte el motor de análisis al finalizar.
+        </p>
+      </div>
+      {% else %}
+      <div class="empty" style="padding:26px 14px">
+        <div class="t">Sin protocolo asignado</div>
+        <div class="d">El tipo de consulta no tiene un protocolo de QA activo.</div></div>
+      {% endif %}
+    </div>
+
+    <!-- Speech-to-Text en vivo (AssemblyAI) -->
+    {% if k and k.permite_analisis and consulta.estado != 'finalizada' %}
+    <div class="card">
+      <div class="card-head">
+        <h3>{{ I.icon('mic') }} Transcripción en vivo</h3>
+        {% if consulta.estado == 'en_curso' %}<span class="badge" data-tr-estado>Esperando la llamada</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if consulta.estado == 'en_curso' %}
+        <div class="tr-vivo" id="tr-vivo"
+             data-token="/medico/consulta/{{ cita.id }}/stt-token"
+             data-turno="/medico/consulta/{{ cita.id }}/transcripcion/turno"
+             data-vivo="/medico/consulta/{{ cita.id }}/transcripcion/vivo">
+          <div class="tr-vacio">La transcripción aparece aquí en cuanto la videollamada se conecta y alguien habla.</div>
+        </div>
+        <div class="dim" style="font-size:11.5px;margin-top:8px">AssemblyAI · se guarda al finalizar y se analiza con el checklist.</div>
+        {% else %}
+        <p class="muted" style="font-size:12.5px;margin:0">
+          Al iniciar la consulta y conectar la videollamada, lo que digan usted y el paciente se transcribe
+          aquí en tiempo real.</p>
+        {% endif %}
+      </div>
+    </div>
+    <style>
+      .tr-vivo { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px;
+                 font-size: 13px; line-height: 1.45; }
+      .tr-linea b { font-weight: 650; }
+      .tr-linea.medico b { color: var(--blue-600); }
+      .tr-linea.paciente b { color: #0b7d92; }
+      .tr-linea.parcial span { color: var(--text-3); font-style: italic; }
+      .tr-vacio { color: var(--text-3); font-size: 12.5px; }
+    </style>
+    {% endif %}
+
+    <!-- Historial del paciente — RF-25 -->
+    <div class="card flush">
+      <div class="card-head"><h3>Historial con usted</h3></div>
+      <div class="card-body">
+        {% if historial %}
+        <div class="timeline">
+          {% for h in historial %}
+          <div class="tl-item brand">
+            <div class="when">{{ h.inicio_real | fecha_corta }} · {{ h.duracion_texto }}</div>
+            <div class="what">{{ h.registro.diagnostico if h.registro and h.registro.diagnostico
+                                  else (h.cita.motivo or 'Consulta') }}</div>
+            {% if h.registro and h.registro.indicaciones %}
+              <div class="more">{{ h.registro.indicaciones[:110] }}…</div>{% endif %}
+            {% if h.analisis %}
+              <a class="btn btn-ghost btn-sm mt8" href="/medico/analisis/{{ h.analisis.id }}">
+                Reporte de QA · ICP {{ h.analisis.icp | pct }}</a>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty" style="padding:22px 10px">{{ I.icon('history') }}
+          <div class="t" style="font-size:13px">Primera consulta con este paciente</div></div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/videollamada.js"></script>
+<script src="/static/js/grabacion.js"></script>{% endblock %}

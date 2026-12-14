@@ -1,0 +1,95 @@
+{% extends "admin/_base.html" %}
+{% block title %}Notificaciones{% endblock %}
+{% block page_title %}Notificaciones e integraciones{% endblock %}
+{% block page_sub %}Avisos y recordatorios enviados a pacientes · estado de Telegram, Google Calendar y el canal conversacional{% endblock %}
+{% block topbar_actions %}
+<form method="post" action="/admin/notificaciones/revisar">
+  <button class="btn btn-secondary btn-sm" type="submit">{{ I.icon('bell') }} Revisar recordatorios ahora</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="mb16" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">
+  <div class="card"><div class="card-body">
+    <div class="eyebrow mb8">Telegram</div>
+    {% if telegram.configurado and telegram.activo and not telegram.error %}
+      <span class="badge ok">Conectado</span> <span class="muted">@{{ telegram.bot or '…' }}</span>
+    {% elif telegram.configurado %}
+      <span class="badge warn">Con errores</span> <div class="muted mt8" style="font-size:12.5px">{{ telegram.error or 'Iniciando…' }}</div>
+    {% else %}
+      <span class="badge muted">Sin configurar</span> <div class="muted mt8" style="font-size:12.5px">Falta TELEGRAM_BOT_TOKEN</div>
+    {% endif %}
+    <div class="muted mt8" style="font-size:12.5px">{{ vinculados }} paciente(s) vinculados</div>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <div class="eyebrow mb8">Recordatorios automáticos</div>
+    {% if rec.activo %}<span class="badge ok">Activos</span>{% else %}<span class="badge muted">Detenidos</span>{% endif %}
+    <div class="muted mt8" style="font-size:12.5px">
+      24 h y 1 h antes de cada cita.<br>
+      Última revisión: {{ rec.ultima_revision | hora if rec.ultima_revision else '—' }}
+      {% if rec.error %}<br>Error: {{ rec.error }}{% endif %}</div>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <div class="eyebrow mb8">Google Calendar</div>
+    {% if not google.configurado %}
+      <span class="badge muted">Sin configurar</span>
+      <div class="muted mt8" style="font-size:12.5px">Las citas se ofrecen como archivo .ics. Ver README → Google Calendar.</div>
+    {% elif google.ok is none %}
+      <span class="badge info">Configurado</span>
+      <div class="mt8"><a class="btn btn-ghost btn-sm" href="/admin/notificaciones?probar_google=1">Probar conexión</a></div>
+    {% elif google.ok %}
+      <span class="badge ok">Conectado</span> <div class="muted mt8" style="font-size:12.5px">{{ google.detalle }}</div>
+    {% else %}
+      <span class="badge danger">Error</span> <div class="muted mt8" style="font-size:12.5px">{{ google.detalle }}</div>
+    {% endif %}
+  </div></div>
+  <div class="card"><div class="card-body">
+    <div class="eyebrow mb8">Canal conversacional (Claude)</div>
+    {% if llm %}<span class="badge ok">Activo</span>
+      <div class="muted mt8" style="font-size:12.5px">El bot responde mensajes libres con el contexto del paciente.</div>
+    {% else %}<span class="badge muted">Sin configurar</span>
+      <div class="muted mt8" style="font-size:12.5px">Falta ANTHROPIC_API_KEY: los mensajes libres llegan a la bandeja para respuesta humana.</div>{% endif %}
+  </div></div>
+</div>
+
+<div class="card flush">
+  <div class="card-head">
+    <h3>Últimas {{ notificaciones | length }} notificaciones</h3>
+    <div class="row-wrap" style="gap:6px">
+      <span class="badge ok">{{ conteo.get('enviado', 0) }} enviadas</span>
+      <span class="badge warn">{{ conteo.get('sin_canal', 0) }} sin canal</span>
+      <span class="badge danger">{{ conteo.get('error', 0) }} con error</span>
+    </div>
+  </div>
+  {% if notificaciones %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Mensaje</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for n in notificaciones %}
+    {% set p = pacientes.get(n.paciente_id) %}
+    <tr>
+      <td class="tight mono" style="font-size:12px">{{ n.creado_en | fecha_hora }}</td>
+      <td style="font-size:13px">{{ p.nombre_completo if p else '—' }}</td>
+      <td><span class="tag">{{ tipos.get(n.tipo, n.tipo) }}</span></td>
+      <td class="muted" style="font-size:12.5px;max-width:420px;white-space:pre-line">{{ n.mensaje | truncate(220) }}</td>
+      <td>
+        {% if n.estado_envio == 'enviado' %}<span class="badge ok">Enviado</span>
+        {% elif n.estado_envio == 'sin_canal' %}<span class="badge warn" title="El paciente no ha vinculado Telegram">Sin canal</span>
+        {% elif n.estado_envio == 'error' %}<span class="badge danger">Error</span>
+        {% else %}<span class="badge muted">{{ n.estado_envio }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="card-body muted">Aún no se han generado notificaciones. Se crean al reservar o cancelar citas,
+    al iniciar una consulta, al emitir recetas, al aprobar resúmenes y con los recordatorios automáticos.</div>
+  {% endif %}
+</div>
+
+<div class="alert info mt24">{{ I.icon('info') }}<div>
+  «Sin canal» significa que el paciente aún no vinculó su Telegram desde su portal (Inicio →
+  Notificaciones por Telegram). La notificación queda registrada igualmente para trazabilidad.
+</div></div>
+{% endblock %}

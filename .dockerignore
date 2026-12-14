@@ -1,0 +1,12 @@
+.venv
+venv
+__pycache__
+*.pyc
+.env
+.DS_Store
+*.tar.gz
+Include
+Lib
+Scripts
+
+data/

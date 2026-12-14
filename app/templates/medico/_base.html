@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block nav %}
+<div class="nav-group">
+  <div class="nav-group-title">Atención</div>
+  <a class="nav-item {% if seccion=='agenda' %}active{% endif %}" href="/medico">{{ I.icon('calendar') }} Mi agenda
+    {% if pendientes_hoy %}<span class="pill">{{ pendientes_hoy }}</span>{% endif %}</a>
+  <a class="nav-item {% if seccion=='pacientes' %}active{% endif %}" href="/medico/pacientes">{{ I.icon('users') }} Pacientes</a>
+  <a class="nav-item {% if seccion=='disponibilidad' %}active{% endif %}" href="/medico/disponibilidad">{{ I.icon('clock') }} Disponibilidad</a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">Calidad y revisión</div>
+  <a class="nav-item {% if seccion=='revision' %}active{% endif %}" href="/medico/revision">{{ I.icon('sparkles') }} Resúmenes por revisar
+    {% if por_revisar %}<span class="pill">{{ por_revisar }}</span>{% endif %}</a>
+  <a class="nav-item {% if seccion=='reportes' %}active{% endif %}" href="/medico/reportes">{{ I.icon('chart') }} Reportes de QA</a>
+</div>
+{% endblock %}

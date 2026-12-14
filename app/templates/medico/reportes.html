@@ -1,0 +1,75 @@
+{% extends "medico/_base.html" %}
+{% block title %}Reportes de QA{% endblock %}
+{% block page_title %}Reportes de calidad{% endblock %}
+{% block page_sub %}Resultados de las consultas analizadas con consentimiento del paciente{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="grid c3">
+    <div class="stat {{ 'ok' if icp_promedio and icp_promedio >= 85 else 'warn' }}">
+      <div class="label">ICP promedio</div>
+      <div class="value">{{ icp_promedio if icp_promedio is not none else '—' }}<span class="unit">%</span></div>
+      <div class="foot">Sobre {{ analisis | length }} consulta(s) analizada(s)</div></div>
+    <div class="stat {{ 'danger' if criticos else 'ok' }}">
+      <div class="label">Criterios críticos sin evidencia</div>
+      <div class="value">{{ criticos }}</div>
+      <div class="foot">Revisar de forma independiente al porcentaje</div></div>
+    <div class="stat"><div class="label">Duración promedio</div>
+      <div class="value">{{ duracion_promedio if duracion_promedio is not none else '—' }}<span class="unit">min</span></div>
+      <div class="foot">Segmento analizado de la teleconsulta</div></div>
+  </div>
+
+  <div class="card flush">
+    <div class="card-head"><div>
+      <h3>Consultas analizadas</h3>
+      <div class="hint">El ICP mide cumplimiento del proceso documentado, no exactitud diagnóstica.</div>
+    </div></div>
+    {% if analisis %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>ICP</th><th>Participación</th>
+        <th>Críticos</th><th>Resumen</th><th></th></tr></thead>
+      <tbody>
+      {% for a in analisis %}
+      {% set icp = a.icp | float if a.icp is not none else 0 %}
+      <tr>
+        <td class="tight">{{ a.consulta.inicio_real | fecha_corta }}</td>
+        <td>{{ a.consulta.cita.paciente.nombre_completo }}</td>
+        <td class="tight">{% if a.consulta.cita.tipo_consulta %}
+          <span class="tag">{{ a.consulta.cita.tipo_consulta.codigo }}</span>{% endif %}</td>
+        <td class="tight">
+          <span class="badge {{ 'ok' if icp >= 90 else ('warn' if icp >= 70 else 'danger') }}">
+            {{ a.icp | pct }}</span>
+          <div class="dim" style="font-size:11.5px;margin-top:2px">
+            {{ a.criterios_cumplidos }}/{{ a.criterios_aplicables }}</div>
+        </td>
+        <td class="tight" style="min-width:110px">
+          <div class="bar" style="height:5px">
+            <span class="medico" style="width:{{ a.pct_habla_medico or 0 }}%"></span>
+            <span class="paciente" style="width:{{ a.pct_habla_paciente or 0 }}%"></span>
+          </div>
+          <div class="dim" style="font-size:11px;margin-top:3px">
+            {{ a.pct_habla_medico | pct }} / {{ a.pct_habla_paciente | pct }}</div>
+        </td>
+        <td class="tight">{% if a.criticos_no_detectados %}
+            <span class="badge critical">{{ a.criticos_no_detectados | length }}</span>
+          {% else %}<span class="badge ok">0</span>{% endif %}</td>
+        <td class="tight">
+          {% if a.estado_revision == 'pendiente' %}<span class="badge warn">Pendiente</span>
+          {% elif a.estado_revision == 'rechazado' %}<span class="badge danger">Rechazado</span>
+          {% else %}<span class="badge ok">{{ a.estado_revision | capitalize }}</span>{% endif %}</td>
+        <td class="tight"><a class="btn btn-ghost btn-sm" href="/medico/analisis/{{ a.id }}">Abrir</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{{ I.icon('chart') }}
+      <div class="t">Aún no hay consultas analizadas</div>
+      <div class="d">El análisis se ejecuta al finalizar una teleconsulta cuyo paciente haya
+        otorgado el consentimiento correspondiente.</div></div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

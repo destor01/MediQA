@@ -1,0 +1,38 @@
+{% extends "medico/_base.html" %}
+{% block title %}Pacientes{% endblock %}
+{% block page_title %}Pacientes{% endblock %}
+{% block page_sub %}Personas que ha atendido en teleconsulta{% endblock %}
+
+{% block content %}
+<div class="card flush">
+  <div class="card-head">
+    <h3>{{ pacientes | length }} paciente{{ '' if pacientes | length == 1 else 's' }}</h3>
+    <div style="width:230px">
+      <input type="search" placeholder="Buscar…" data-filtra="#lista-pacientes tr">
+    </div>
+  </div>
+  {% if pacientes %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Paciente</th><th>Edad</th><th>Contacto</th><th></th></tr></thead>
+    <tbody id="lista-pacientes">
+    {% for p in pacientes %}
+    <tr>
+      <td>
+        <div class="row" style="gap:9px">
+          <div class="avatar sm cyan">{{ p.nombres[0] }}{{ p.apellidos[0] }}</div>
+          <div><div style="font-weight:600">{{ p.nombre_completo }}</div>
+            <div class="dim" style="font-size:12px">{{ p.correo }}</div></div>
+        </div>
+      </td>
+      <td>{{ p.edad if p.edad else '—' }}</td>
+      <td class="muted">{{ p.telefono or '—' }}</td>
+      <td class="tight"><a class="btn btn-secondary btn-sm" href="/medico/paciente/{{ p.id }}">Ver historial</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{{ I.icon('users') }}<div class="t">Aún no ha atendido pacientes</div></div>
+  {% endif %}
+</div>
+{% endblock %}

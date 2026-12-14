@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Verificación de receta{% endblock %}
+
+{% block anon %}
+<div class="public-wrap">
+  <div class="public-card">
+    <div class="center mb16">
+      <a class="logo" href="/"><img class="logo-img logo-img-md" src="/static/img/mediqa-logotipo.png" alt="MediQA"></a>
+    </div>
+
+    {% if receta %}
+    {% set reg = receta.registro %}
+    {% set med = reg.consulta.cita.medico %}
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Registro verificado</h2>
+          <div class="hint mono">{{ receta.codigo_qr }}</div></div>
+        <span class="badge {{ 'ok' if receta.estado == 'vigente' else 'danger' }}">
+          {{ I.icon('check') if receta.estado == 'vigente' else I.icon('x') }}
+          {{ 'Vigente' if receta.estado == 'vigente' else 'Anulada' }}</span>
+      </div>
+      <div class="card-body">
+        <div class="alert ok mb16">{{ I.icon('shield') }}<div>
+          Esta receta corresponde a un registro existente en MediQA, emitido por un profesional
+          identificado en la plataforma.
+        </div></div>
+
+        <table class="data" style="margin:-6px 0">
+          <tr><td class="muted" style="width:44%">Profesional</td>
+              <td><b>{{ med.nombre_completo }}</b></td></tr>
+          <tr><td class="muted">Número de colegiado</td><td>{{ med.num_colegiado }}</td></tr>
+          <tr><td class="muted">Especialidad</td><td>{{ med.especialidad }}</td></tr>
+          <tr><td class="muted">Fecha de emisión</td><td>{{ receta.emitida_en | fecha_corta }}</td></tr>
+          <tr><td class="muted">Medicamentos</td>
+              <td>{{ receta.medicamentos | length }} registrado{{ '' if receta.medicamentos | length == 1 else 's' }}</td></tr>
+        </table>
+      </div>
+      <div class="card-foot" style="display:block">
+        <p class="dim mb0" style="font-size:12px">
+          Por privacidad, esta página confirma la existencia y validez del registro pero no muestra
+          información clínica del paciente. El detalle de la receta está disponible únicamente para
+          el paciente y el profesional dentro de la plataforma.
+        </p>
+      </div>
+    </div>
+
+    {% else %}
+    <div class="card">
+      <div class="card-body">
+        <div class="empty" style="padding:34px 20px">
+          {{ I.icon('alert') }}
+          <div class="t">No se encontró el registro</div>
+          <div class="d">El código <span class="mono">{{ codigo }}</span> no corresponde a ninguna
+            receta emitida en MediQA. Verifique el código o comuníquese con la institución emisora.</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <p class="center dim mt16" style="font-size:12px">
+      MediQA · {{ APP_TAGLINE }}
+    </p>
+  </div>
+</div>
+{% endblock %}

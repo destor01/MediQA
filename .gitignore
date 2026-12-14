@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+.idea/
+.vscode/
+respaldo_*.tar.gz
+
+# Audio temporal de las teleconsultas (se borra al transcribir)
+data/

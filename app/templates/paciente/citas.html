@@ -1,0 +1,70 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Mis citas{% endblock %}
+{% block page_title %}Mis citas{% endblock %}
+{% block page_sub %}Teleconsultas programadas y anteriores{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-brand" href="/paciente/agendar">{{ I.icon('plus') }} Agendar consulta</a>
+{% endblock %}
+
+{% macro fila(c) %}
+<tr>
+  <td class="tight">
+    <div style="font-weight:640">{{ c.fecha_hora | fecha_corta }}</div>
+    <div class="dim" style="font-size:12px">{{ c.fecha_hora | hora }} · {{ c.fecha_hora | relativo }}</div>
+  </td>
+  <td>
+    <div class="row" style="gap:9px">
+      <div class="avatar sm">{{ c.medico.nombres[0] }}{{ c.medico.apellidos[0] }}</div>
+      <div><div style="font-weight:600">{{ c.medico.nombre_completo }}</div>
+        <div class="dim" style="font-size:12px">{{ c.medico.especialidad }}</div></div>
+    </div>
+  </td>
+  <td>{% if c.tipo_consulta %}<span class="tag">{{ c.tipo_consulta.codigo }}</span>
+      <div class="dim" style="font-size:12px;margin-top:2px">{{ c.tipo_consulta.nombre }}</div>{% endif %}</td>
+  <td><span class="badge {{ c.estado_tono }}">{{ c.estado_label }}</span></td>
+  <td class="tight">
+    {% if c.estado == 'programada' %}
+      <a class="btn btn-primary btn-sm" href="/paciente/consulta/{{ c.id }}">{{ I.icon('video') }} Entrar</a>
+      <a class="btn btn-ghost btn-sm" href="/paciente/cita/{{ c.id }}">Detalle</a>
+    {% elif c.estado == 'finalizada' and c.consulta %}
+      <a class="btn btn-secondary btn-sm" href="/paciente/historial/{{ c.consulta.id }}">Ver resumen</a>
+    {% else %}
+      <a class="btn btn-ghost btn-sm" href="/paciente/cita/{{ c.id }}">Detalle</a>
+    {% endif %}
+  </td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="card flush">
+    <div class="card-head"><h3>Próximas ({{ proximas | length }})</h3></div>
+    {% if proximas %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Fecha</th><th>Profesional</th><th>Tipo</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for c in proximas %}{{ fila(c) }}{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{{ I.icon('calendar') }}
+      <div class="t">No tiene citas próximas</div>
+      <div class="d">Reserve una teleconsulta con los profesionales disponibles.</div>
+      <a class="btn btn-brand" href="/paciente/agendar">Agendar consulta</a></div>
+    {% endif %}
+  </div>
+
+  <div class="card flush">
+    <div class="card-head"><h3>Anteriores ({{ anteriores | length }})</h3></div>
+    {% if anteriores %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Fecha</th><th>Profesional</th><th>Tipo</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for c in anteriores %}{{ fila(c) }}{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty" style="padding:30px">{{ I.icon('history') }}
+      <div class="t">Sin citas anteriores</div></div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

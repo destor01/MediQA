@@ -1,0 +1,32 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Cuestionario enviado{% endblock %}
+{% block page_title %}{% if alarma %}Atención: busque ayuda inmediata{% else %}Gracias, recibimos sus respuestas{% endif %}{% endblock %}
+{% block page_sub %}{{ cita.medico.nombre_completo }} · {{ cita.fecha_hora | fecha_larga }} a las {{ cita.fecha_hora | hora }}{% endblock %}
+{% block content_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% if alarma %}
+  <div class="alert danger" style="font-size:15px">{{ I.icon('alert') }}<div>
+    <div class="title" style="font-size:17px">Indicó signos que pueden ser una emergencia</div>
+    <p class="mb8">Usted marcó: <strong>{{ alarmas | join(', ') }}</strong>.</p>
+    <p class="mb8"><strong>No espere a su teleconsulta.</strong> Acuda ahora al servicio de emergencia
+      más cercano o llame a los servicios de emergencia. Si no puede trasladarse, pida ayuda a alguien cercano.</p>
+    {% if autolesion %}
+    <p class="mb0">Si está pensando en hacerse daño, no está solo/a: hable ya con alguien de confianza y
+      busque ayuda inmediata en un servicio de emergencia.</p>
+    {% endif %}
+  </div></div>
+  <p class="muted">Su médico también fue avisado. Su cita sigue reservada por si la necesita después.</p>
+  {% else %}
+  <div class="alert ok">{{ I.icon('check') }}<div>
+    Su médico verá un resumen de sus respuestas antes de la consulta. Si algo cambia, puede
+    actualizarlas hasta que empiece la teleconsulta.
+  </div></div>
+  {% endif %}
+  <div class="row-wrap" style="gap:10px">
+    <a class="btn btn-primary" href="/paciente/cita/{{ cita.id }}">Ver mi cita</a>
+    <a class="btn btn-secondary" href="/paciente/cita/{{ cita.id }}/cuestionario">Modificar respuestas</a>
+  </div>
+</div>
+{% endblock %}

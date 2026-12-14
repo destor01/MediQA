@@ -1,0 +1,168 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Inicio{% endblock %}
+{% block page_title %}Hola, {{ usuario.paciente.nombres.split()[0] }}{% endblock %}
+{% block page_sub %}{{ ahora() | fecha_larga }}{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-brand" href="/paciente/agendar">{{ I.icon('plus') }} Agendar consulta</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  {% if proxima %}
+  <div class="card accent">
+    <div class="card-body">
+      <div class="between" style="align-items:flex-start;flex-wrap:wrap">
+        <div>
+          <div class="eyebrow mb8">Su próxima teleconsulta</div>
+          <div class="row" style="gap:13px">
+            <div class="avatar lg">{{ proxima.medico.nombres[0] }}{{ proxima.medico.apellidos[0] }}</div>
+            <div>
+              <h2>{{ proxima.medico.nombre_completo }}</h2>
+              <div class="muted">{{ proxima.medico.especialidad }}</div>
+            </div>
+          </div>
+          <div class="row-wrap mt16">
+            <span class="badge info">{{ I.icon('calendar') }} {{ proxima.fecha_hora | fecha_larga }}</span>
+            <span class="badge">{{ I.icon('clock') }} {{ proxima.fecha_hora | hora }}</span>
+            <span class="badge violet">{{ proxima.fecha_hora | relativo }}</span>
+            {% if proxima.tipo_consulta %}<span class="tag">{{ proxima.tipo_consulta.codigo }}</span>{% endif %}
+          </div>
+          {% if proxima.motivo %}<p class="muted mt12" style="max-width:56ch">{{ proxima.motivo }}</p>{% endif %}
+        </div>
+
+        <div class="stack" style="gap:9px;min-width:210px">
+          {% if not proxima.consentimiento or not proxima.consentimiento.vigente %}
+            <div class="alert warn" style="padding:10px 12px;font-size:12.5px">
+              {{ I.icon('alert') }}<div>Falta registrar su consentimiento.</div>
+            </div>
+          {% endif %}
+          <a class="btn btn-primary btn-block" href="/paciente/consulta/{{ proxima.id }}">
+            {{ I.icon('video') }} Entrar a la teleconsulta</a>
+          <a class="btn btn-secondary btn-block" href="/paciente/cita/{{ proxima.id }}">Ver detalle de la cita</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card"><div class="empty">
+    {{ I.icon('calendar') }}
+    <div class="t">No tiene teleconsultas programadas</div>
+    <div class="d">Puede reservar una cita con los médicos disponibles según su horario de atención.</div>
+    <a class="btn btn-brand" href="/paciente/agendar">{{ I.icon('plus') }} Agendar consulta</a>
+  </div></div>
+  {% endif %}
+
+  <div class="grid c3">
+    <div class="stat brand">
+      <div class="label">Citas programadas</div>
+      <div class="value">{{ proximas | length }}</div>
+      <div class="foot">Próximas teleconsultas activas</div>
+    </div>
+    <div class="stat">
+      <div class="label">Consultas realizadas</div>
+      <div class="value">{{ total_consultas }}</div>
+      <div class="foot">Con registro clínico disponible</div>
+    </div>
+    <div class="stat ok">
+      <div class="label">Recetas vigentes</div>
+      <div class="value">{{ recetas | length }}</div>
+      <div class="foot">Verificables por código QR</div>
+    </div>
+  </div>
+
+  <div class="grid c2">
+    <div class="card flush">
+      <div class="card-head">
+        <h3>Consultas recientes</h3>
+        <a class="btn btn-ghost btn-sm" href="/paciente/historial">Ver todo</a>
+      </div>
+      <div class="card-body">
+        {% if ultimas %}
+          <div class="timeline">
+            {% for c in ultimas %}
+            <div class="tl-item brand">
+              <div class="when">{{ c.fecha_hora | fecha_corta }} · {{ c.fecha_hora | hora }}</div>
+              <div class="what">{{ c.medico.nombre_completo }}</div>
+              <div class="more">{{ c.motivo or 'Sin motivo registrado' }}</div>
+              {% if c.consulta %}
+                <a class="btn btn-secondary btn-sm mt8" href="/paciente/historial/{{ c.consulta.id }}">Ver resumen</a>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty" style="padding:26px 10px">{{ I.icon('history') }}
+            <div class="t">Aún no hay consultas</div></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card flush">
+      <div class="card-head">
+        <h3>Recetas vigentes</h3>
+        <a class="btn btn-ghost btn-sm" href="/paciente/recetas">Ver todo</a>
+      </div>
+      <div class="card-body">
+        {% if recetas %}
+          {% for r in recetas %}
+          <div class="row" style="padding:9px 0;border-bottom:1px solid var(--border);align-items:flex-start">
+            <img src="/receta/{{ r.codigo_qr }}/qr.png" alt="QR" width="46" height="46"
+                 style="border:1px solid var(--border);border-radius:6px;padding:2px;background:#fff">
+            <div class="grow">
+              <div style="font-weight:640;font-size:13.5px">
+                {{ r.medicamentos | map(attribute='medicamento') | join(', ') }}
+              </div>
+              <div class="dim" style="font-size:12px">
+                <span class="mono">{{ r.codigo_qr }}</span> · {{ r.emitida_en | fecha_corta }}
+              </div>
+            </div>
+            <span class="badge ok">Vigente</span>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty" style="padding:26px 10px">{{ I.icon('pill') }}
+            <div class="t">Sin recetas registradas</div></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones por Telegram (Fase 4) -->
+  <div class="card tg-vinculo">
+    <div class="card-head"><div>
+      <h3>Notificaciones por Telegram</h3>
+      <div class="hint">Confirmaciones, recordatorios 24 h y 1 h antes, recetas y resúmenes aprobados.
+        Desde el bot también puede consultar sus citas (/citas), recetas (/recetas) e historial (/historial).</div>
+    </div>
+      {% if telegram.chat %}<span class="badge ok">{{ I.icon('check') }} Vinculado</span>
+      {% else %}<span class="badge warn">Sin vincular</span>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if not telegram.configurado %}
+        <p class="muted mb0">El bot de Telegram de la clínica aún no está configurado.</p>
+      {% elif telegram.chat %}
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>Recibe los avisos en el chat de <strong>{{ telegram.chat.nombre }}</strong>
+            {% if telegram.chat.username %}(@{{ telegram.chat.username }}){% endif %}
+            {% if telegram.chat.vinculado_en %}<span class="dim">· desde {{ telegram.chat.vinculado_en | fecha_corta }}</span>{% endif %}</div>
+          <form method="post" action="/paciente/telegram/desvincular" data-confirmar="¿Dejar de recibir avisos por Telegram?">
+            <button class="btn btn-ghost btn-sm" type="submit">Desvincular</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="between" style="flex-wrap:wrap;gap:12px;align-items:center">
+          <p class="muted mb0" style="max-width:520px">Pulse el botón para abrir el bot en Telegram y toque «Iniciar».
+            Su cuenta quedará vinculada automáticamente.</p>
+          {% if telegram.enlace %}
+          <a class="btn btn-primary" href="{{ telegram.enlace }}" target="_blank" rel="noopener">{{ I.icon('bell') }} Vincular Telegram</a>
+          {% endif %}
+        </div>
+        <p class="dim mt12 mb0" style="font-size:12.5px">¿No se abre? En el chat del bot{% if telegram.bot %} @{{ telegram.bot }}{% endif %} envíe:
+          <code>/start {{ telegram.token }}</code></p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

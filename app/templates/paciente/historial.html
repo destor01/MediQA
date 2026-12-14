@@ -1,0 +1,41 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Historial{% endblock %}
+{% block page_title %}Historial de consultas{% endblock %}
+{% block page_sub %}Consultas finalizadas con registro clínico disponible{% endblock %}
+
+{% block content %}
+{% if consultas %}
+<div class="stack">
+  {% for c in consultas %}
+  <div class="card">
+    <div class="card-body">
+      <div class="between" style="flex-wrap:wrap;align-items:flex-start">
+        <div style="min-width:0">
+          <div class="row-wrap mb8">
+            <span class="badge info">{{ c.inicio_real | fecha_corta }}</span>
+            <span class="badge">{{ I.icon('clock') }} {{ c.duracion_texto }}</span>
+            {% if c.cita.tipo_consulta %}<span class="tag">{{ c.cita.tipo_consulta.codigo }}</span>{% endif %}
+            {% if c.requiere_presencial %}
+              <span class="badge danger">Se indicó atención presencial</span>{% endif %}
+          </div>
+          <h3>{{ c.registro.diagnostico if c.registro and c.registro.diagnostico else (c.cita.motivo or 'Consulta') }}</h3>
+          <div class="muted" style="font-size:13px">{{ c.cita.medico.nombre_completo }} ·
+            {{ c.cita.medico.especialidad }}</div>
+          {% if c.registro and c.registro.indicaciones %}
+            <p class="muted mt8 mb0" style="font-size:13.5px;max-width:70ch">
+              {{ c.registro.indicaciones[:180] }}{% if c.registro.indicaciones | length > 180 %}…{% endif %}</p>
+          {% endif %}
+        </div>
+        <a class="btn btn-secondary" href="/paciente/historial/{{ c.id }}">Ver detalle</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty">{{ I.icon('history') }}
+  <div class="t">Aún no tiene consultas finalizadas</div>
+  <div class="d">Cuando complete una teleconsulta, aquí aparecerá su registro clínico,
+    las indicaciones y las recetas emitidas.</div></div></div>
+{% endif %}
+{% endblock %}

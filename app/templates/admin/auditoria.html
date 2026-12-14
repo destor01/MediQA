@@ -1,0 +1,38 @@
+{% extends "admin/_base.html" %}
+{% block title %}Auditoría{% endblock %}
+{% block page_title %}Bitácora de auditoría{% endblock %}
+{% block page_sub %}Trazabilidad de accesos y modificaciones relevantes{% endblock %}
+
+{% block content %}
+<div class="card flush">
+  <div class="card-head">
+    <h3>Últimos {{ eventos | length }} eventos</h3>
+    <div style="width:250px"><input type="search" placeholder="Filtrar por acción o entidad…"
+                                    data-filtra="#lista-auditoria tr"></div>
+  </div>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Fecha y hora</th><th>Actor</th><th>Acción</th><th>Entidad</th>
+      <th>Detalle</th><th>Origen</th></tr></thead>
+    <tbody id="lista-auditoria">
+    {% for e in eventos %}
+    <tr>
+      <td class="tight mono" style="font-size:12px">{{ e.creado_en | fecha_hora }}</td>
+      <td><div style="font-weight:600;font-size:13px">{{ e.actor or '—' }}</div>
+        {% if e.rol %}<span class="badge" style="font-size:10.5px">{{ e.rol }}</span>{% endif %}</td>
+      <td><span class="tag">{{ e.accion }}</span></td>
+      <td class="muted" style="font-size:12.5px">
+        {{ e.entidad or '—' }}{% if e.entidad_id %} <span class="mono">#{{ e.entidad_id }}</span>{% endif %}</td>
+      <td class="muted" style="font-size:12.5px">{{ e.detalle or '—' }}</td>
+      <td class="dim mono" style="font-size:11.5px">{{ e.ip or '—' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="alert violet mt24">{{ I.icon('shield') }}<div>
+  La bitácora registra consentimientos otorgados y revocados, accesos a historiales, ejecuciones
+  del análisis, aprobaciones de resúmenes, emisión de recetas y eliminación de audio según la
+  política de retención.
+</div></div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% import "partials/icons.html" as I %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MediQA{% endblock %} · MediQA</title>
+<link rel="stylesheet" href="/static/css/mediqa.css">
+<link rel="icon" href="/static/img/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+</head>
+<body>
+
+{% if usuario %}
+<div class="shell">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <a class="logo" href="/">
+        <img class="logo-img" src="/static/img/mediqa-logotipo-blanco.png" alt="MediQA">
+      </a>
+      <div class="sidebar-role">
+        {% if usuario.rol == 'paciente' %}Portal del paciente
+        {% elif usuario.rol == 'medico' %}Portal médico
+        {% else %}Administración{% endif %}
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      {% block nav %}{% endblock %}
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="sidebar-user">
+        <div class="avatar sm">{{ usuario.iniciales }}</div>
+        <div style="min-width:0;flex:1">
+          <div class="name">{{ usuario.nombre_completo }}</div>
+          <div class="mail">{{ usuario.correo }}</div>
+        </div>
+        <a href="/salir" class="nav-item" style="padding:6px;margin:0" title="Cerrar sesión">{{ I.icon('logout') }}</a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Menú">
+        {{ I.icon('list') }}
+      </button>
+      <div class="grow" style="min-width:0">
+        <h1>{% block page_title %}{% endblock %}</h1>
+        {% if self.page_sub() | trim %}<div class="sub">{% block page_sub %}{% endblock %}</div>{% endif %}
+      </div>
+      {% block topbar_actions %}{% endblock %}
+    </header>
+
+    <main class="content {% block content_class %}{% endblock %}">
+      {% if mensaje %}
+        <div class="alert {{ mensaje_tono | default('ok') }} mb16">
+          {{ I.icon('info') }}<div>{{ mensaje }}</div>
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+  {% block anon %}{% endblock %}
+{% endif %}
+
+<div class="toast-zone" id="toasts"></div>
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

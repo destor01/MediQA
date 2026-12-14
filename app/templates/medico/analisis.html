@@ -1,0 +1,252 @@
+{% extends "medico/_base.html" %}
+{% block title %}Reporte de QA{% endblock %}
+{% block page_title %}Reporte de calidad · consulta {{ consulta.id }}{% endblock %}
+{% block page_sub %}
+{{ cita.paciente.nombre_completo }} · {{ consulta.inicio_real | fecha_corta }} ·
+{{ analisis.protocolo.nombre if analisis.protocolo }} v{{ analisis.protocolo.version if analisis.protocolo }}
+{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-secondary btn-sm no-print" href="/medico/consulta/{{ cita.id }}/transcripcion">{{ I.icon('mic') }} Ver transcripción</a>
+<button class="btn btn-secondary btn-sm no-print" onclick="window.print()">{{ I.icon('download') }} Imprimir</button>
+<a class="btn btn-ghost btn-sm no-print" href="/medico/revision">{{ I.icon('arrow-left') }} Revisión</a>
+{% endblock %}
+
+{% block content %}
+{% set icp = analisis.icp | float if analisis.icp is not none else 0 %}
+{% set tono = 'ok' if icp >= 90 else ('warn' if icp >= 70 else 'danger') %}
+
+<div class="stack">
+
+  <!-- ===================== Encabezado del reporte ===================== -->
+  <div class="card">
+    <div class="card-body">
+      <div class="grid c2" style="gap:24px;align-items:center">
+        <div class="icp">
+          {% set circ = 3.14159 * 2 * 46 %}
+          <div class="gauge {{ tono }}">
+            <svg width="108" height="108">
+              <circle class="track" cx="54" cy="54" r="46" fill="none" stroke-width="9"/>
+              <circle class="fill" cx="54" cy="54" r="46" fill="none" stroke-width="9"
+                      stroke-dasharray="{{ circ }}"
+                      stroke-dashoffset="{{ circ - (circ * icp / 100) }}"/>
+            </svg>
+            <div class="readout">
+              <div class="n">{{ icp | round(0) | int }}<span style="font-size:15px">%</span></div>
+              <div class="u">ICP</div>
+            </div>
+          </div>
+          <div>
+            <div class="eyebrow mb8">Índice de cumplimiento del protocolo</div>
+            <div style="font-size:15px;font-weight:640">
+              {{ analisis.criterios_cumplidos }} de {{ analisis.criterios_aplicables }} criterios aplicables</div>
+            <p class="muted mb0 mt8" style="font-size:12.5px;max-width:40ch">
+              Mide el cumplimiento del proceso documentado, no la exactitud diagnóstica. Un criterio
+              crítico no identificado se destaca por separado del porcentaje general.
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <div class="eyebrow mb8">Participación (QI-02)</div>
+          <div class="bar">
+            <span class="medico" style="width:{{ analisis.pct_habla_medico or 0 }}%"></span>
+            <span class="paciente" style="width:{{ analisis.pct_habla_paciente or 0 }}%"></span>
+          </div>
+          <div class="legend">
+            <span class="m"><i></i>Médico {{ analisis.pct_habla_medico | pct }}</span>
+            <span class="p"><i></i>Paciente {{ analisis.pct_habla_paciente | pct }}</span>
+          </div>
+
+          <div class="grid c2 mt16" style="gap:12px">
+            <div class="stat" style="box-shadow:none">
+              <div class="label">Duración (QI-01)</div>
+              <div class="value" style="font-size:20px">{{ consulta.duracion_texto }}</div></div>
+            <div class="stat {{ 'danger' if criticos else 'ok' }}" style="box-shadow:none">
+              <div class="label">Criterios críticos no identificados</div>
+              <div class="value" style="font-size:20px">{{ criticos | length }}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if criticos %}
+  <div class="alert danger">{{ I.icon('alert') }}<div>
+    <div class="title">Criterio crítico no identificado en la transcripción</div>
+    {% for r in criticos %}
+      <div style="margin-top:4px"><span class="tag">{{ r.item.codigo }}</span> {{ r.item.texto }}</div>
+    {% endfor %}
+    <div style="margin-top:8px;font-size:12.5px;opacity:.85">
+      Se destaca de forma independiente al porcentaje general. La ausencia de evidencia en la
+      transcripción no implica que la acción no se haya realizado.
+    </div>
+  </div></div>
+  {% endif %}
+
+  <!-- ===================== Criterios ===================== -->
+  <div class="card flush">
+    <div class="card-head"><div>
+      <h3>Cumplimiento del proceso</h3>
+      <div class="hint">Evidencia identificada por el motor de reglas sobre la transcripción.
+        Puede ajustar cada criterio.</div>
+    </div>
+      <div class="row-wrap">
+        <span class="badge ok">{{ analisis.criterios_cumplidos }} identificados</span>
+        <span class="badge warn">{{ no_detectados | length }} no identificados</span>
+      </div>
+    </div>
+
+    <div class="criteria">
+      {% for r in resultados %}
+      {% set critico_faltante = r.aplica and not r.detectado and r.item.categoria == 'critico' %}
+      <div class="criterion {% if not r.aplica %}no-aplica{% elif r.detectado %}detectado{% else %}no-detectado{% endif %}
+                  {% if critico_faltante %}critico-faltante{% endif %}">
+        <div class="mark">
+          {% if not r.aplica %}{{ I.icon('minus') }}
+          {% elif r.detectado %}{{ I.icon('check') }}
+          {% else %}{{ I.icon('alert') }}{% endif %}
+        </div>
+        <div class="txt">
+          <div class="head">
+            <span class="tag">{{ r.item.codigo }}</span>
+            <span class="desc">{{ r.item.texto }}</span>
+            <span class="badge {{ r.item.categoria_tono }}">{{ r.item.categoria_label }}</span>
+            {% if r.ajustado_por_medico %}<span class="badge violet">Ajustado por el médico</span>{% endif %}
+            {% if not r.aplica %}<span class="badge">No aplicable</span>{% endif %}
+          </div>
+
+          {% if r.evidencia %}
+            <div class="evidencia">{{ r.evidencia }}</div>
+            {% if r.confianza %}
+              <div class="dim" style="font-size:11.5px;margin-top:4px">
+                Confianza de la detección: {{ (r.confianza | float * 100) | round(0) | int }}%</div>
+            {% endif %}
+          {% elif r.aplica %}
+            <div class="sin-evidencia">
+              No se identificó evidencia en la transcripción para este criterio.
+              {% if r.item.evidencia_esperada %}<br>Se esperaba: {{ r.item.evidencia_esperada }}{% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        {% if r.aplica %}
+        <form method="post" action="/medico/analisis/{{ analisis.id }}/item/{{ r.item_id }}" class="no-print">
+          <input type="hidden" name="detectado" value="{{ '0' if r.detectado else '1' }}">
+          <button class="btn btn-ghost btn-sm" type="submit" title="Ajustar este criterio">
+            {{ 'Marcar como no identificado' if r.detectado else 'Marcar como cumplido' }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ===================== Indicadores de interacción ===================== -->
+  <div class="card flush">
+    <div class="card-head"><div>
+      <h3>Calidad de la interacción</h3>
+      <div class="hint">Métricas objetivas sobre la comunicación. No constituyen una valoración clínica.</div>
+    </div></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>ID</th><th>Indicador</th><th>Valor</th><th>Descripción</th></tr></thead>
+      <tbody>
+      {% for ind in analisis.indicadores %}
+      <tr>
+        <td class="tight"><span class="tag">{{ ind.codigo }}</span></td>
+        <td style="font-weight:600">{{ ind.nombre }}</td>
+        <td class="tight">
+          {% if ind.detectado is none %}<b>{{ ind.valor }}</b>
+          {% elif ind.detectado %}<span class="badge ok">{{ ind.valor }}</span>
+          {% else %}<span class="badge warn">{{ ind.valor }}</span>{% endif %}
+        </td>
+        <td class="muted" style="font-size:12.5px">{{ ind.detalle }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ===================== Borrador de resumen ===================== -->
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Borrador de resumen estructurado</h3>
+      <div class="hint">Generado a partir de la transcripción. No es información clínica validada.</div>
+    </div>
+      {% if analisis.estado_revision == 'pendiente' %}<span class="badge warn">Pendiente de revisión</span>
+      {% elif analisis.estado_revision == 'aprobado' %}<span class="badge ok">{{ I.icon('check') }} Aprobado</span>
+      {% elif analisis.estado_revision == 'modificado' %}<span class="badge ok">Aprobado con modificaciones</span>
+      {% else %}<span class="badge danger">Rechazado</span>{% endif %}
+    </div>
+
+    <form method="post" action="/medico/analisis/{{ analisis.id }}/revision">
+      <div class="card-body">
+        <div class="ia-note mb16">{{ I.icon('sparkles') }}<div>
+          Este texto fue redactado automáticamente. Revíselo y corrija lo que sea necesario:
+          sólo pasará al historial del paciente cuando usted lo apruebe.
+        </div></div>
+
+        {% if resumen %}
+          {% for clave, titulo, contenido in resumen %}
+          <div class="field">
+            <label for="s_{{ clave }}">{{ titulo }}</label>
+            <textarea id="s_{{ clave }}" name="seccion_{{ clave }}" rows="2"
+              {% if analisis.estado_revision != 'pendiente' %}readonly{% endif %}>{{ contenido }}</textarea>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty" style="padding:24px">{{ I.icon('sparkles') }}
+            <div class="t">Sin borrador disponible</div>
+            <div class="d">No hubo transcripción suficiente para generar un resumen.</div></div>
+        {% endif %}
+      </div>
+
+      {% if resumen %}
+      <div class="card-foot no-print">
+        {% if analisis.estado_revision == 'pendiente' %}
+          <button class="btn btn-ok" type="submit" name="accion" value="aprobar">
+            {{ I.icon('check') }} Aprobar y publicar en el historial</button>
+          <button class="btn btn-secondary" type="submit" name="accion" value="rechazar">Rechazar borrador</button>
+          <span class="dim grow right" style="font-size:12px">
+            Si edita el texto antes de aprobar, se registrará como «aprobado con modificaciones».</span>
+        {% else %}
+          <span class="muted" style="font-size:12.5px">
+            Revisado por {{ analisis.revisor.nombre_completo if analisis.revisor }}
+            el {{ analisis.revisado_en | fecha_hora }}.</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- ===================== Transcripción ===================== -->
+  {% if turnos %}
+  <div class="card flush no-print">
+    <div class="card-head"><div>
+      <h3>Transcripción</h3>
+      <div class="hint">{{ turnos | length }} turnos ·
+        el audio original fue eliminado{% if consulta.audio_eliminado_en %}
+        el {{ consulta.audio_eliminado_en | fecha_hora }}{% endif %} según la política de retención.</div>
+    </div></div>
+    <div class="card-body">
+      <div class="transcript">
+        {% for t in turnos %}
+        <div class="turn {{ t.hablante }}">
+          <div class="who">{{ 'Médico' if t.hablante == 'medico' else 'Paciente' }}</div>
+          <div class="say">{{ t.texto }}{% if t.interrupcion %}
+            <span class="badge warn" style="margin-left:6px">interrupción</span>{% endif %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alert violet">{{ I.icon('shield') }}<div>
+    <div class="title">Alcance del análisis</div>
+    Este reporte evalúa elementos observables del proceso de atención y de la interacción.
+    No determina si el profesional actuó correcta o incorrectamente, no emite diagnósticos ni
+    sustituye el criterio clínico. Se utiliza como insumo para supervisión, capacitación y mejora continua.
+  </div></div>
+
+</div>
+{% endblock %}

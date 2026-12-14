@@ -1,0 +1,66 @@
+{% extends "admin/_base.html" %}
+{% block title %}Telegram{% endblock %}
+{% block page_title %}Telegram{% endblock %}
+{% block page_sub %}Conversaciones con el bot: lee y responde los mensajes de las personas{% endblock %}
+{% block topbar_actions %}<span class="badge" id="tg-bot-badge">Comprobando…</span>{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="/static/css/telegram.css">
+
+<div id="tg-alerta"></div>
+
+<div class="tg" id="tg">
+
+  <aside class="tg-list card">
+    <div class="tg-list-head">
+      <input type="search" id="tg-buscar" placeholder="Buscar conversación…" autocomplete="off">
+      <div class="tg-tabs">
+        <button type="button" data-vista="activos" class="on">Bandeja <span id="tg-n-act"></span></button>
+        <button type="button" data-vista="archivados">Archivadas <span id="tg-n-arch"></span></button>
+      </div>
+    </div>
+    <div class="tg-chats" id="tg-chats"></div>
+  </aside>
+
+  <section class="tg-thread card">
+    <div class="tg-vacio" id="tg-vacio">
+      {{ I.icon('inbox') }}
+      <div><strong>Selecciona una conversación</strong></div>
+      <div class="dim">Cuando alguien escriba a <span class="mono" id="tg-vacio-bot">@MediQABot</span> aparecerá en la lista de la izquierda.</div>
+    </div>
+
+    <div class="tg-hilo" id="tg-hilo" hidden>
+      <header class="tg-hilo-head">
+        <button type="button" class="btn btn-ghost btn-sm tg-volver" id="tg-volver">{{ I.icon('arrow-left') }}</button>
+        <div class="avatar cyan" id="tg-h-avatar">?</div>
+        <div class="grow" style="min-width:0">
+          <div class="tg-h-nombre" id="tg-h-nombre"></div>
+          <div class="dim tg-h-sub" id="tg-h-sub"></div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="tg-archivar"></button>
+      </header>
+
+      <div class="tg-msgs" id="tg-msgs"></div>
+
+      <form class="tg-composer" id="tg-form" autocomplete="off">
+        <div class="tg-error" id="tg-error" hidden></div>
+        <div class="tg-composer-row">
+          <textarea id="tg-texto" rows="2" maxlength="4000" placeholder="Escribe una respuesta… (Enter envía, Shift+Enter = salto de línea)"></textarea>
+          <button type="submit" class="btn btn-primary" id="tg-enviar">Enviar</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+</div>
+
+<div class="alert info mt24">{{ I.icon('shield') }}<div>
+  Las respuestas salen desde el bot y quedan registradas en la bitácora de auditoría con el
+  usuario que las envió. No compartas por Telegram información clínica sensible: el canal no
+  ofrece el mismo control de acceso que la plataforma.
+</div></div>
+
+<script id="tg-inicial" type="application/json">{{ inicial | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/telegram.js"></script>{% endblock %}

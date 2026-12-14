@@ -1,0 +1,133 @@
+{% extends "admin/_base.html" %}
+{% block title %}{{ protocolo.nombre }}{% endblock %}
+{% block page_title %}{{ protocolo.nombre }}{% endblock %}
+{% block page_sub %}Versión {{ protocolo.version }} ·
+{{ 'activo' if protocolo.activo else 'inactivo' }} · usado en {{ usos }} análisis{% endblock %}
+{% block topbar_actions %}
+<form method="post" action="/admin/protocolos/{{ protocolo.id }}/nueva-version"
+      data-confirmar="Se creará la versión {{ protocolo.version + 1 }} y esta quedará inactiva. Los análisis ya emitidos conservarán su versión.">
+  <button class="btn btn-secondary btn-sm" type="submit">Crear versión {{ protocolo.version + 1 }}</button>
+</form>
+<a class="btn btn-ghost btn-sm" href="/admin/protocolos">{{ I.icon('arrow-left') }} Protocolos</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="alert violet">{{ I.icon('shield') }}<div>
+    <div class="title">Motor de reglas parametrizable</div>
+    Los criterios definidos aquí son los que el sistema verifica. Cambiar un protocolo no requiere
+    modificar el código fuente, y los análisis ya emitidos permanecen asociados a la versión con la
+    que fueron evaluados.
+  </div></div>
+
+  <div class="card flush">
+    <div class="card-head">
+      <div><h3>Criterios ({{ items | length }})</h3>
+        <div class="hint">Los patrones son la evidencia que el motor busca en la transcripción,
+          separados por <span class="mono">|</span>.</div></div>
+      <div class="row-wrap">
+        <span class="badge critical">{{ items | selectattr('categoria','equalto','critico') | list | length }} críticos</span>
+        <span class="badge required">{{ items | selectattr('categoria','equalto','obligatorio') | list | length }} obligatorios</span>
+        <span class="badge optional">{{ items | selectattr('categoria','equalto','opcional') | list | length }} según aplique</span>
+      </div>
+    </div>
+
+    {% if items %}
+    <div class="criteria">
+      {% for it in items %}
+      <details style="border-bottom:1px solid var(--border)">
+        <summary style="padding:13px 18px;cursor:pointer;display:flex;gap:10px;align-items:flex-start">
+          <span class="tag">{{ it.codigo }}</span>
+          <span style="flex:1">
+            <span style="font-size:13.5px;font-weight:550">{{ it.texto }}</span>
+            {% if it.bloque %}<span class="dim" style="font-size:12px"> · {{ it.bloque }}</span>{% endif %}
+          </span>
+          <span class="badge {{ it.categoria_tono }}">{{ it.categoria_label }}</span>
+        </summary>
+
+        <form method="post" action="/admin/protocolos/{{ protocolo.id }}/items/{{ it.id }}/editar"
+              style="padding:4px 18px 18px;background:var(--surface-2)">
+          <div class="field"><label>Criterio</label>
+            <textarea name="texto" rows="2">{{ it.texto }}</textarea></div>
+          <div class="field-row">
+            <div class="field"><label>Clasificación</label>
+              <select name="categoria">
+                <option value="obligatorio" {% if it.categoria=='obligatorio' %}selected{% endif %}>Obligatorio</option>
+                <option value="opcional" {% if it.categoria=='opcional' %}selected{% endif %}>Opcional / según aplique</option>
+                <option value="critico" {% if it.categoria=='critico' %}selected{% endif %}>Crítico</option>
+              </select></div>
+            <div class="field"><label>¿Es «según aplique»?</label>
+              <select name="segun_aplica">
+                <option value="0" {% if not it.segun_aplica %}selected{% endif %}>No — siempre exigible</option>
+                <option value="1" {% if it.segun_aplica %}selected{% endif %}>Sí — sólo si se cumple la condición</option>
+              </select></div>
+          </div>
+          <div class="field"><label>Patrones de evidencia</label>
+            <input name="patrones" value="{{ it.patrones or '' }}" class="mono"
+                   placeholder="signos de alarma|dificultad para respirar"></div>
+          <div class="field"><label>Condición de aplicabilidad</label>
+            <input name="patron_aplica" value="{{ it.patron_aplica or '' }}" class="mono"
+                   placeholder="Ej.: mg|tome|receta — el criterio entra al ICP sólo si esto aparece">
+            <div class="help">Se usa cuando el criterio es «según aplique». Ej.: verificar alergias sólo
+              cuando se consideró tratamiento farmacológico.</div></div>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" type="submit">Guardar cambios</button>
+          </div>
+        </form>
+
+        <form method="post" action="/admin/protocolos/{{ protocolo.id }}/items/{{ it.id }}/quitar"
+              data-confirmar="¿Eliminar el criterio {{ it.codigo }}?"
+              style="padding:0 18px 16px;background:var(--surface-2)">
+          <button class="btn btn-ghost btn-sm" type="submit">Eliminar criterio</button>
+        </form>
+      </details>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">{{ I.icon('list') }}
+      <div class="t">Este protocolo no tiene criterios</div>
+      <div class="d">Agregue al menos un criterio para que las consultas de este tipo puedan analizarse.</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Agregar criterio</h3></div>
+    <form method="post" action="/admin/protocolos/{{ protocolo.id }}/items">
+      <div class="card-body">
+        <div class="field-row c3">
+          <div class="field"><label for="codigo">Código</label>
+            <input id="codigo" name="codigo" placeholder="EC-15" required></div>
+          <div class="field"><label for="bloque">Bloque</label>
+            <input id="bloque" name="bloque" placeholder="Seguridad"></div>
+          <div class="field"><label for="categoria">Clasificación</label>
+            <select id="categoria" name="categoria">
+              <option value="obligatorio">Obligatorio</option>
+              <option value="opcional">Opcional / según aplique</option>
+              <option value="critico">Crítico</option>
+            </select></div>
+        </div>
+        <div class="field"><label for="texto">Criterio a verificar</label>
+          <textarea id="texto" name="texto" rows="2" required
+            placeholder="Ej.: Se verificó el uso de anticoagulantes antes de indicar antiinflamatorios."></textarea></div>
+        <div class="field-row">
+          <div class="field"><label for="patrones">Patrones de evidencia</label>
+            <input id="patrones" name="patrones" class="mono" placeholder="anticoagulante|warfarina|aspirina"></div>
+          <div class="field"><label for="patron_aplica">Condición de aplicabilidad</label>
+            <input id="patron_aplica" name="patron_aplica" class="mono" placeholder="Opcional"></div>
+        </div>
+        <label class="check" style="margin-bottom:0">
+          <input type="checkbox" name="segun_aplica" value="1">
+          <div><div class="t">Marcar como «según aplique»</div>
+            <div class="d">El criterio entra al denominador del ICP sólo cuando se cumple la condición
+              de aplicabilidad indicada.</div></div>
+        </label>
+      </div>
+      <div class="card-foot">
+        <button class="btn btn-primary" type="submit">{{ I.icon('plus') }} Agregar criterio</button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

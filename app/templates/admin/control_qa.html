@@ -1,0 +1,119 @@
+{% extends "admin/_base.html" %}
+{% block title %}Gráfica de control{% endblock %}
+{% block page_title %}Gráfica de control del ICP{% endblock %}
+{% block page_sub %}Valores individuales y rango móvil (I-MR) · control estadístico del cumplimiento de protocolos{% endblock %}
+
+{% block content %}
+<style>
+  .spc-svg { width: 100%; height: auto; display: block; }
+  .spc-grid { stroke: var(--border); stroke-width: 1; }
+  .spc-tick { font-size: 11px; fill: var(--text-3); font-family: var(--font); }
+  .spc-axis { font-size: 11.5px; fill: var(--text-2); font-family: var(--font); }
+  .spc-line { fill: none; stroke: var(--blue-600); stroke-width: 1.8; }
+  .spc-pt { fill: var(--blue-600); stroke: #fff; stroke-width: 1.2; }
+  .spc-pt-alerta { fill: var(--danger); stroke: #fff; stroke-width: 1.4; }
+  .spc-lc { stroke: var(--ok); stroke-width: 1.6; }
+  .spc-lim { stroke: var(--danger); stroke-width: 1.4; stroke-dasharray: 6 4; }
+  .spc-limtxt { font-size: 11.5px; fill: var(--text-2); font-family: var(--mono); }
+  .spc-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+</style>
+<div class="stack">
+
+  <div class="card">
+    <form method="get" action="/admin/control-qa" class="card-body spc-filtros">
+      <div class="field"><label for="medico">Médico</label>
+        <select id="medico" name="medico">
+          <option value="">Todos</option>
+          {% for m in medicos %}<option value="{{ m.id }}" {% if f_medico == m.id %}selected{% endif %}>{{ m.nombres }} {{ m.apellidos }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="tipo">Tipo de consulta</label>
+        <select id="tipo" name="tipo">
+          <option value="">Todos</option>
+          {% for t in tipos %}<option value="{{ t.id }}" {% if f_tipo == t.id %}selected{% endif %}>{{ t.codigo }} · {{ t.nombre }}</option>{% endfor %}
+        </select></div>
+      <div class="field row">
+        <button class="btn btn-primary" type="submit">Aplicar</button>
+        <a class="btn btn-secondary" href="/admin/control-qa">Limpiar</a></div>
+    </form>
+  </div>
+
+  {% if not puntos %}
+  <div class="card"><div class="empty" style="padding:40px">{{ I.icon('chart') }}
+    <div class="t">No hay consultas analizadas con estos filtros</div></div></div>
+  {% else %}
+
+  <div class="grid c4">
+    <div class="stat brand"><div class="label">Línea central (LC)</div>
+      <div class="value">{{ '%.1f' | format(serie.lc) }}<span class="unit">%</span></div>
+      <div class="foot">ICP promedio de las primeras {{ serie.n_base }} consultas{% if serie.preliminar %} (preliminar){% endif %}</div></div>
+    <div class="stat"><div class="label">Límites de control</div>
+      <div class="value" style="font-size:22px">{{ '%.1f' | format([serie.lci, 0] | max) }} – {{ '%.1f' | format([serie.lcs, 100] | min) }}</div>
+      <div class="foot">LCI – LCS · σ ≈ {{ '%.1f' | format(serie.sigma) }} · MR̄ = {{ '%.1f' | format(serie.mr_bar) }}</div></div>
+    <div class="stat"><div class="label">Consultas graficadas</div>
+      <div class="value">{{ puntos | length }}</div>
+      <div class="foot">En orden cronológico</div></div>
+    <div class="stat {{ 'danger' if senales else 'ok' }}"><div class="label">Consultas con señal</div>
+      <div class="value">{{ senales | length }}</div>
+      <div class="foot">{{ 'Causas especiales por investigar' if senales else 'Proceso bajo control estadístico' }}</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Gráfica I · ICP por consulta</h3>
+      <div class="hint">Puntos rojos: consultas que disparan alguna regla. Pasa el cursor sobre un punto para ver el detalle.</div>
+    </div></div>
+    <div class="card-body">{{ svg_i | safe }}</div>
+  </div>
+
+  {% if svg_mr %}
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Gráfica MR · rango móvil</h3>
+      <div class="hint">Diferencia absoluta de ICP entre dos consultas consecutivas.</div>
+    </div></div>
+    <div class="card-body">{{ svg_mr | safe }}</div>
+  </div>
+  {% endif %}
+
+  <div class="grid c2">
+    <div class="card flush">
+      <div class="card-head"><div>
+        <h3>Señales de causa especial</h3>
+        <div class="hint">Insumo para revisar el proceso, no para evaluar a un profesional por un punto aislado.</div>
+      </div></div>
+      {% if senales %}
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>#</th><th>Fecha</th><th>Médico</th><th>Tipo</th><th class="right">ICP</th><th>Reglas</th></tr></thead>
+        <tbody>
+        {% for p in senales %}
+        <tr>
+          <td class="mono">{{ p.n }}</td>
+          <td>{{ p.fecha | fecha_corta }}</td>
+          <td>{{ p.medico }}</td>
+          <td class="tight"><span class="tag" style="white-space:nowrap">{{ p.tipo }}</span></td>
+          <td class="right"><b>{{ '%.1f' | format(p.icp) }}%</b></td>
+          <td class="tight" style="white-space:nowrap">{% for r in p.reglas %}<span class="badge {{ 'danger' if r == 'R1' else 'warn' }}" title="{{ reglas[r] }}">{{ r }}</span> {% endfor %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="empty" style="padding:30px">{{ I.icon('check') }}<div class="t">Sin señales</div></div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Cómo leer la gráfica</h3></div>
+      <div class="card-body" style="font-size:13.5px;line-height:1.55">
+        <p style="margin-top:0">Cada punto es el ICP de una consulta en orden cronológico. La línea verde es el promedio (LC) y las rojas punteadas son los límites de control: LC ± 2.66 · MR̄, que equivalen a ±3σ.</p>
+        {% for codigo, texto in reglas.items() %}
+        <div class="row" style="align-items:flex-start;margin-bottom:6px"><span class="badge {{ 'danger' if codigo == 'R1' else 'warn' }}">{{ codigo }}</span><span>{{ texto }}</span></div>
+        {% endfor %}
+        <p class="dim" style="margin-bottom:0">Los límites se calculan con las primeras {{ serie.n_base }} consultas; con menos de {{ minimo }} son preliminares. El ICP no puede pasar de 100 %, así que el LCS se dibuja recortado en 100.</p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

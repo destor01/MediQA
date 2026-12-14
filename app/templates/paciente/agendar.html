@@ -1,0 +1,151 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Agendar consulta{% endblock %}
+{% block page_title %}Agendar teleconsulta{% endblock %}
+{% block page_sub %}Elija el tipo de consulta, el profesional y una franja disponible{% endblock %}
+{% block content_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="steps">
+  <div class="step active"><span class="n">1</span><span class="l">Tipo y profesional</span></div>
+  <span class="step-line"></span>
+  <div class="step active"><span class="n">2</span><span class="l">Fecha y hora</span></div>
+  <span class="step-line"></span>
+  <div class="step"><span class="n">3</span><span class="l">Consentimiento</span></div>
+</div>
+
+<form method="post" action="/paciente/agendar">
+<div class="stack">
+
+  {% if error == 'ocupada' %}
+  <div class="alert danger">{{ I.icon('alert') }}<div>Ese horario ya está reservado con este profesional. Elija otra hora.</div></div>
+  {% elif error == 'hora' %}
+  <div class="alert danger">{{ I.icon('alert') }}<div>La hora indicada no es válida.</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>1 · Tipo de consulta</h3>
+      <div class="hint">Determina el protocolo de calidad que se aplicará a la teleconsulta.</div>
+    </div></div>
+    <div class="card-body">
+      <div class="radio-cards">
+        {% for t in tipos %}
+        <label class="radio-card">
+          <input type="radio" name="tipo_consulta_id" value="{{ t.id }}" {% if loop.first %}checked{% endif %} required>
+          <div>
+            <div class="t">{{ t.nombre }} <span class="tag">{{ t.codigo }}</span></div>
+            <div class="d">{{ t.descripcion }}</div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="alert warn mt16">{{ I.icon('alert') }}<div>
+        <div class="title">La teleconsulta no atiende emergencias</div>
+        Ante dolor torácico, dificultad para respirar, sangrado abundante, pérdida de conciencia
+        o cualquier urgencia, acuda de inmediato a un servicio presencial.
+      </div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>2 · Profesional</h3></div>
+    <div class="card-body">
+      <div class="radio-cards">
+        {% for m in medicos %}
+        <label class="radio-card" onclick="location.href='/paciente/agendar?medico_id={{ m.id }}&dia={{ dia_sel }}'">
+          <input type="radio" name="medico_id" value="{{ m.id }}"
+                 {% if medico_sel and m.id == medico_sel.id %}checked{% endif %} required>
+          <div class="row grow" style="gap:11px">
+            <div class="avatar">{{ m.nombres[0] }}{{ m.apellidos[0] }}</div>
+            <div>
+              <div class="t">{{ m.nombre_completo }}</div>
+              <div class="d">{{ m.especialidad }} · Colegiado {{ m.num_colegiado }}</div>
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>3 · Fecha y hora</h3>
+      <div class="hint">{% if agenda_libre %}Modo demostración: puede reservar cualquier día y a cualquier hora.{% else %}Sólo se muestran franjas dentro de la disponibilidad declarada por el profesional.{% endif %}</div>
+    </div></div>
+    <div class="card-body">
+      <div class="label">Día</div>
+      <div class="row-wrap mb16">
+        {% for d in dias %}
+        <a class="slot {% if d == dia_sel %}selected{% endif %}"
+           href="/paciente/agendar?medico_id={{ medico_sel.id if medico_sel }}&dia={{ d }}"
+           style="text-decoration:none">
+          {{ d | relativo if d | relativo in ['Hoy','Mañana'] else d.strftime('%d/%m') }}
+        </a>
+        {% endfor %}
+      </div>
+
+      <div class="label">Horarios disponibles · {{ dia_sel | fecha_larga }}</div>
+      <div id="franjas">{% include "paciente/_franjas.html" %}</div>
+      <input type="hidden" name="franja" id="franja-sel" required>
+
+      {% if agenda_libre %}
+      <div class="label" style="margin-top:18px">O elija una hora exacta</div>
+      <div class="row" style="flex-wrap:wrap;gap:10px">
+        <input type="time" id="hora-exacta" style="width:150px">
+        <button type="button" class="btn btn-secondary btn-sm" id="usar-hora">Usar esta hora ({{ dia_sel.strftime('%d/%m') }})</button>
+        <button type="button" class="btn btn-brand btn-sm" id="ahora-mismo">{{ I.icon('clock') }} Ahora mismo</button>
+      </div>
+      <div class="dim" id="hora-elegida" style="font-size:12.5px;margin-top:8px"></div>
+      <script>
+      (function () {
+        var campo = document.getElementById("franja-sel");
+        var aviso = document.getElementById("hora-elegida");
+        function dos(n) { return String(n).padStart(2, "0"); }
+        function elegir(valor, texto) {
+          document.querySelectorAll(".slot.selected").forEach(function (s) { s.classList.remove("selected"); });
+          campo.value = valor;
+          aviso.textContent = "Hora seleccionada: " + texto;
+          var boton = document.querySelector("[data-requiere-slot]");
+          if (boton) boton.disabled = false;
+        }
+        document.getElementById("usar-hora").addEventListener("click", function () {
+          var h = document.getElementById("hora-exacta").value;
+          if (!h) { document.getElementById("hora-exacta").focus(); return; }
+          elegir("{{ dia_sel.isoformat() }}T" + h, "{{ dia_sel.strftime('%d/%m/%Y') }} a las " + h);
+        });
+        document.getElementById("ahora-mismo").addEventListener("click", function () {
+          var d = new Date();
+          var fecha = d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
+          var hora = dos(d.getHours()) + ":" + dos(d.getMinutes());
+          elegir(fecha + "T" + hora, "hoy a las " + hora + " (ahora mismo)");
+        });
+        document.addEventListener("click", function (e) {  // al tocar una franja se limpia el aviso
+          if (e.target.closest(".slot[data-valor]")) aviso.textContent = "";
+        });
+      })();
+      </script>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>4 · Motivo de la consulta</h3></div>
+    <div class="card-body">
+      <div class="field">
+        <label for="motivo">Describa brevemente lo que desea consultar</label>
+        <textarea id="motivo" name="motivo" rows="3"
+          placeholder="Ej.: dolor de garganta y fiebre desde hace tres días"></textarea>
+        <div class="help">Esta información ayuda al profesional a prepararse. No sustituye la evaluación clínica.</div>
+      </div>
+    </div>
+    <div class="card-foot">
+      <button class="btn btn-brand" type="submit" data-requiere-slot disabled>
+        Confirmar reserva {{ I.icon('arrow-right') }}</button>
+      <span class="dim" style="font-size:12.5px">Seleccione una franja horaria para continuar</span>
+    </div>
+  </div>
+
+</div>
+</form>
+{% endblock %}

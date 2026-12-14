@@ -1,0 +1,52 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Mis recetas{% endblock %}
+{% block page_title %}Mis recetas{% endblock %}
+{% block page_sub %}Cada receta incluye un código QR que permite verificar su registro en la plataforma{% endblock %}
+
+{% block content %}
+{% if recetas %}
+<div class="grid c2">
+  {% for r in recetas %}
+  <div class="receta">
+    <div class="receta-head">
+      <div>
+        <div class="n">Receta digital</div>
+        <div class="s mono">{{ r.codigo_qr }}</div>
+        <div class="s" style="margin-top:7px">
+          {{ r.registro.consulta.cita.medico.nombre_completo }}</div>
+        <div class="s">Emitida el {{ r.emitida_en | fecha_corta }}</div>
+      </div>
+      <div class="center">
+        <div class="receta-qr"><img src="/receta/{{ r.codigo_qr }}/qr.png" alt="Código QR"></div>
+      </div>
+    </div>
+    {% for m in r.medicamentos %}
+    <div class="med-row">
+      <div><div class="m">{{ m.medicamento }}</div>
+        <div class="p">{{ m.dosis }} · {{ m.frecuencia }}</div></div>
+      <div class="right"><span class="badge">{{ m.duracion }}</span></div>
+    </div>
+    {% endfor %}
+    <div style="padding:12px 18px;display:flex;gap:9px;align-items:center;background:var(--surface-2)">
+      <span class="badge {{ 'ok' if r.estado == 'vigente' else 'muted' }}">
+        {{ 'Vigente' if r.estado == 'vigente' else 'Anulada' }}</span>
+      <span class="grow"></span>
+      <a class="btn btn-secondary btn-sm" href="/receta/{{ r.codigo_qr }}" target="_blank">
+        {{ I.icon('qr') }} Página de verificación</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="alert info mt24">{{ I.icon('info') }}<div>
+  El código QR permite verificar que la receta existe y está vigente en MediQA. No contiene
+  información clínica sensible en texto visible, y no sustituye los controles de acceso de la
+  plataforma.
+</div></div>
+
+{% else %}
+<div class="card"><div class="empty">{{ I.icon('pill') }}
+  <div class="t">Sin recetas registradas</div>
+  <div class="d">Las recetas que emita su médico durante una teleconsulta aparecerán aquí.</div></div></div>
+{% endif %}
+{% endblock %}

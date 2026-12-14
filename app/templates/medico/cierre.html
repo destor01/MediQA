@@ -1,0 +1,38 @@
+{% extends "medico/_base.html" %}
+{% block title %}Consulta finalizada{% endblock %}
+{% block page_title %}Consulta finalizada{% endblock %}
+{% block page_sub %}{{ cita.paciente.nombre_completo }} · {{ consulta.duracion_texto }}{% endblock %}
+{% block content_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <div class="card">
+    <div class="card-body">
+      <div class="alert info mb16">{{ I.icon('info') }}<div>
+        <div class="title">No se ejecutó análisis de calidad</div>
+        El paciente no otorgó el consentimiento completo para grabación, transcripción y análisis,
+        de modo que no se capturó audio ni se generó reporte de QA. El registro clínico y las
+        recetas emitidas quedaron guardados con normalidad.
+      </div></div>
+
+      <div class="eyebrow mb8">Registro guardado</div>
+      <table class="data" style="margin:-6px 0">
+        <tr><td class="muted" style="width:180px;vertical-align:top">Diagnóstico</td>
+            <td>{{ consulta.registro.diagnostico or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Indicaciones</td>
+            <td>{{ consulta.registro.indicaciones or '—' }}</td></tr>
+        <tr><td class="muted" style="vertical-align:top">Seguimiento</td>
+            <td>{{ consulta.registro.seguimiento or '—' }}</td></tr>
+        <tr><td class="muted">Atención presencial</td>
+            <td>{% if consulta.requiere_presencial %}
+              <span class="badge danger">Indicada</span>{% else %}
+              <span class="badge">No indicada</span>{% endif %}</td></tr>
+      </table>
+    </div>
+    <div class="card-foot">
+      <a class="btn btn-primary" href="/medico">Volver a la agenda</a>
+      <a class="btn btn-secondary" href="/medico/paciente/{{ cita.paciente_id }}">Ver historial del paciente</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

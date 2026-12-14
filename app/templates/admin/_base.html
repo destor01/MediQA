@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block nav %}
+<div class="nav-group">
+  <div class="nav-group-title">Panel</div>
+  <a class="nav-item {% if seccion=='dashboard' %}active{% endif %}" href="/admin">{{ I.icon('chart') }} Indicadores</a>
+  <a class="nav-item {% if seccion=='control' %}active{% endif %}" href="/admin/control-qa">{{ I.icon('alert') }} Gráfica de control</a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">Configuración de QA</div>
+  <a class="nav-item {% if seccion=='tipos' %}active{% endif %}" href="/admin/tipos-consulta">{{ I.icon('list') }} Tipos de consulta</a>
+  <a class="nav-item {% if seccion=='protocolos' %}active{% endif %}" href="/admin/protocolos">{{ I.icon('shield') }} Protocolos de QA</a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">Comunicación</div>
+  <a class="nav-item {% if seccion=='telegram' %}active{% endif %}" href="/admin/telegram">{{ I.icon('inbox') }} Telegram</a>
+  <a class="nav-item {% if seccion=='notificaciones' %}active{% endif %}" href="/admin/notificaciones">{{ I.icon('bell') }} Notificaciones</a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">Gobierno</div>
+  <a class="nav-item {% if seccion=='usuarios' %}active{% endif %}" href="/admin/usuarios">{{ I.icon('users') }} Usuarios y roles</a>
+  <a class="nav-item {% if seccion=='auditoria' %}active{% endif %}" href="/admin/auditoria">{{ I.icon('lock') }} Auditoría</a>
+</div>
+{% endblock %}

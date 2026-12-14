@@ -1,0 +1,60 @@
+{% extends "medico/_base.html" %}
+{% block title %}Revisión{% endblock %}
+{% block page_title %}Resúmenes por revisar{% endblock %}
+{% block page_sub %}Ningún contenido generado automáticamente pasa al historial sin su aprobación{% endblock %}
+
+{% macro tarjeta(a, pendiente) %}
+<div class="card">
+  <div class="card-body">
+    <div class="between" style="flex-wrap:wrap;align-items:flex-start">
+      <div style="min-width:0">
+        <div class="row-wrap mb8">
+          <span class="badge info">{{ a.consulta.inicio_real | fecha_corta }}</span>
+          {% if a.consulta.cita.tipo_consulta %}
+            <span class="tag">{{ a.consulta.cita.tipo_consulta.codigo }}</span>{% endif %}
+          {% set icp = a.icp | float if a.icp is not none else 0 %}
+          <span class="badge {{ 'ok' if icp >= 90 else ('warn' if icp >= 70 else 'danger') }}">
+            ICP {{ a.icp | pct }}</span>
+          {% if a.criticos_no_detectados %}
+            <span class="badge critical">{{ a.criticos_no_detectados | length }} crítico(s) sin evidencia</span>
+          {% endif %}
+          {% if not pendiente %}
+            <span class="badge {{ 'ok' if a.estado_revision in ('aprobado','modificado') else 'danger' }}">
+              {{ a.estado_revision | capitalize }}</span>
+          {% endif %}
+        </div>
+        <h3>{{ a.consulta.cita.paciente.nombre_completo }}</h3>
+        <div class="muted" style="font-size:13px">
+          {{ a.consulta.cita.motivo or 'Sin motivo registrado' }} · {{ a.consulta.duracion_texto }}</div>
+      </div>
+      <a class="btn {{ 'btn-primary' if pendiente else 'btn-secondary' }}"
+         href="/medico/analisis/{{ a.id }}">
+        {{ 'Revisar borrador' if pendiente else 'Ver reporte' }}</a>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="stack">
+
+  {% if pendientes %}
+    <div class="alert warn">{{ I.icon('alert') }}<div>
+      Tiene {{ pendientes | length }} borrador{{ '' if pendientes | length == 1 else 'es' }} de resumen
+      esperando revisión. Hasta que los apruebe, el paciente no verá ese contenido en su historial.
+    </div></div>
+    {% for a in pendientes %}{{ tarjeta(a, true) }}{% endfor %}
+  {% else %}
+    <div class="card"><div class="empty">{{ I.icon('check') }}
+      <div class="t">No hay borradores pendientes</div>
+      <div class="d">Todos los resúmenes generados para sus consultas ya fueron revisados.</div></div></div>
+  {% endif %}
+
+  {% if revisados %}
+  <div class="divider"></div>
+  <div class="eyebrow">Revisados recientemente</div>
+  {% for a in revisados %}{{ tarjeta(a, false) }}{% endfor %}
+  {% endif %}
+
+</div>
+{% endblock %}

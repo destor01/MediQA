@@ -1,0 +1,74 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Cuestionario previo{% endblock %}
+{% block page_title %}Cuestionario previo a su consulta{% endblock %}
+{% block page_sub %}{{ cita.medico.nombre_completo }} · {{ cita.fecha_hora | fecha_larga }} a las {{ cita.fecha_hora | hora }}{% endblock %}
+{% block content_class %}narrow{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-ghost btn-sm" href="/paciente/cita/{{ cita.id }}">{{ I.icon('arrow-left') }} Volver a la cita</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  {% if nueva %}
+  <div class="alert ok">{{ I.icon('check') }}<div>
+    <div class="title">Cita reservada</div>
+    Responda estas preguntas (2–3 minutos) para que su médico llegue preparado a la consulta.
+    Es opcional, pero ayuda mucho. <a href="/paciente/cita/{{ cita.id }}">Prefiero hacerlo después</a>.
+  </div></div>
+  {% endif %}
+
+  {% if error %}
+  <div class="alert danger">{{ I.icon('alert') }}<div>
+    <div class="title">Faltan respuestas obligatorias</div>{{ error }}</div></div>
+  {% endif %}
+
+  <form method="post" action="/paciente/cita/{{ cita.id }}/cuestionario" class="card">
+    <div class="card-body">
+      {% for p in preguntas %}
+      {% set v = respuestas.get(p.id) %}
+      <div class="field cuestionario-pregunta {% if p.alarma %}pregunta-alarma{% endif %}">
+        <label {% if p.tipo not in ('multiple','escala') %}for="q-{{ p.id }}"{% endif %}>
+          {{ p.texto }}{% if p.requerida %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+
+        {% if p.tipo == 'texto' %}
+          <input id="q-{{ p.id }}" name="{{ p.id }}" value="{{ v or '' }}" {% if p.requerida %}required{% endif %}>
+        {% elif p.tipo == 'parrafo' %}
+          <textarea id="q-{{ p.id }}" name="{{ p.id }}" rows="3" {% if p.requerida %}required{% endif %}>{{ v or '' }}</textarea>
+        {% elif p.tipo == 'fecha' %}
+          <input id="q-{{ p.id }}" type="date" name="{{ p.id }}" value="{{ v or '' }}">
+        {% elif p.tipo == 'opcion' %}
+          <select id="q-{{ p.id }}" name="{{ p.id }}">
+            <option value="">Seleccione…</option>
+            {% for o in p.opciones %}<option {% if v == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+          </select>
+        {% elif p.tipo == 'escala' %}
+          <div class="escala">
+            {% for n in range(0, 11) %}
+            <label class="escala-op"><input type="radio" name="{{ p.id }}" value="{{ n }}" {% if v == n|string %}checked{% endif %}><span>{{ n }}</span></label>
+            {% endfor %}
+          </div>
+        {% elif p.tipo == 'multiple' %}
+          <div class="opciones-multiples">
+            {% for o in p.opciones %}
+            <label class="check"><input type="checkbox" name="{{ p.id }}" value="{{ o }}" {% if v and o in v %}checked{% endif %}>
+              <div><div class="t" style="font-weight:500">{{ o }}</div></div></label>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if p.ayuda %}<div class="help">{{ p.ayuda }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="card-foot between" style="flex-wrap:wrap;gap:10px">
+      <span class="dim" style="font-size:12.5px">Sus respuestas solo las ve su médico. Puede modificarlas hasta que empiece la consulta.</span>
+      <button class="btn btn-primary" type="submit">{{ I.icon('check') }} Enviar respuestas</button>
+    </div>
+  </form>
+
+  <div class="alert danger">{{ I.icon('alert') }}<div>
+    Si en este momento tiene una emergencia, no espere a la teleconsulta: acuda al servicio de
+    emergencia más cercano o llame a los servicios de emergencia.
+  </div></div>
+</div>
+{% endblock %}

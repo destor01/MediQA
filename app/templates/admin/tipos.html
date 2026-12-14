@@ -1,0 +1,62 @@
+{% extends "admin/_base.html" %}
+{% block title %}Tipos de consulta{% endblock %}
+{% block page_title %}Tipos de consulta{% endblock %}
+{% block page_sub %}Cada tipo determina el protocolo de QA que se aplica a la teleconsulta{% endblock %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="card flush">
+    <div class="card-head"><h3>{{ tipos | length }} tipos configurados</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Código</th><th>Nombre y descripción</th><th>Protocolo activo</th>
+        <th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for t in tipos %}
+      {% set activos = t.protocolos | selectattr('activo') | list %}
+      <tr>
+        <td class="tight"><span class="tag">{{ t.codigo }}</span></td>
+        <td><div style="font-weight:600">{{ t.nombre }}</div>
+          <div class="muted" style="font-size:12.5px;max-width:60ch">{{ t.descripcion }}</div></td>
+        <td>{% if activos %}
+            <a href="/admin/protocolos/{{ activos[0].id }}">
+              {{ activos[0].items | length }} criterios · v{{ activos[0].version }}</a>
+            {% else %}<span class="badge warn">Sin protocolo activo</span>{% endif %}</td>
+        <td class="tight"><span class="badge {{ 'ok' if t.activo else 'muted' }}">
+          {{ 'Activo' if t.activo else 'Inactivo' }}</span></td>
+        <td class="tight">
+          <form method="post" action="/admin/tipos-consulta/{{ t.id }}/estado">
+            <button class="btn btn-ghost btn-sm" type="submit">
+              {{ 'Desactivar' if t.activo else 'Activar' }}</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Nuevo tipo de consulta</h3>
+      <div class="hint">Al crearlo se genera automáticamente un protocolo de QA vacío asociado.</div>
+    </div></div>
+    <form method="post" action="/admin/tipos-consulta">
+      <div class="card-body">
+        <div class="field-row">
+          <div class="field"><label for="codigo">Código</label>
+            <input id="codigo" name="codigo" placeholder="TC-05" required></div>
+          <div class="field"><label for="nombre">Nombre</label>
+            <input id="nombre" name="nombre" placeholder="Orientación nutricional" required></div>
+        </div>
+        <div class="field"><label for="descripcion">Descripción</label>
+          <textarea id="descripcion" name="descripcion" rows="2"
+            placeholder="Qué casos cubre este tipo de consulta y en qué condiciones aplica."></textarea></div>
+      </div>
+      <div class="card-foot">
+        <button class="btn btn-primary" type="submit">{{ I.icon('plus') }} Crear tipo y protocolo</button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

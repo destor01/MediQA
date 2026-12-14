@@ -1,0 +1,80 @@
+{% extends "medico/_base.html" %}
+{% block title %}{{ paciente.nombre_completo }}{% endblock %}
+{% block page_title %}{{ paciente.nombre_completo }}{% endblock %}
+{% block page_sub %}
+{% if paciente.edad %}{{ paciente.edad }} años · {% endif %}{{ paciente.correo }}
+{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-ghost btn-sm" href="/medico/pacientes">{{ I.icon('arrow-left') }} Pacientes</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid sidebar-right">
+
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-head"><div>
+        <h3>Historial de atención</h3>
+        <div class="hint">Sólo consultas atendidas por usted.</div>
+      </div></div>
+      <div class="card-body">
+        <div class="timeline">
+          {% for c in citas %}
+          <div class="tl-item {% if c.estado == 'finalizada' %}brand{% endif %}">
+            <div class="when">{{ c.fecha_hora | fecha_corta }} · {{ c.fecha_hora | hora }}
+              <span class="badge {{ c.estado_tono }}" style="margin-left:6px">{{ c.estado_label }}</span>
+              {% if c.tipo_consulta %}<span class="tag" style="margin-left:4px">{{ c.tipo_consulta.codigo }}</span>{% endif %}
+            </div>
+            <div class="what">
+              {% if c.consulta and c.consulta.registro and c.consulta.registro.diagnostico %}
+                {{ c.consulta.registro.diagnostico }}
+              {% else %}{{ c.motivo or 'Consulta' }}{% endif %}
+            </div>
+            {% if c.consulta and c.consulta.registro and c.consulta.registro.indicaciones %}
+              <div class="more">{{ c.consulta.registro.indicaciones }}</div>
+            {% endif %}
+            <div class="row-wrap mt8">
+              {% if c.consulta and c.consulta.analisis and c.estado == 'finalizada' %}
+                <a class="btn btn-ghost btn-sm" href="/medico/analisis/{{ c.consulta.analisis.id }}">
+                  {{ I.icon('chart') }} Reporte de QA · {{ c.consulta.analisis.icp | pct }}</a>
+              {% endif %}
+              {% if c.estado in ('programada', 'en_curso') %}
+                <a class="btn btn-primary btn-sm" href="/medico/consulta/{{ c.id }}">Abrir consulta</a>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>Datos del paciente</h3></div>
+      <div class="card-body">
+        <div class="row mb16" style="gap:11px">
+          <div class="avatar lg cyan">{{ paciente.nombres[0] }}{{ paciente.apellidos[0] }}</div>
+          <div><div style="font-weight:640">{{ paciente.nombre_completo }}</div>
+            <div class="dim" style="font-size:12.5px">Paciente desde {{ paciente.creado_en | fecha_corta }}</div></div>
+        </div>
+        <div class="stack" style="gap:10px;font-size:13.5px">
+          <div class="between"><span class="muted">Fecha de nacimiento</span>
+            <span>{{ paciente.fecha_nacimiento | fecha_corta }}</span></div>
+          <div class="between"><span class="muted">Teléfono</span><span>{{ paciente.telefono or '—' }}</span></div>
+          <div class="between"><span class="muted">Correo</span><span>{{ paciente.correo }}</span></div>
+          <div class="between"><span class="muted">Dirección</span>
+            <span class="right">{{ paciente.direccion or '—' }}</span></div>
+          <div class="between"><span class="muted">Consultas con usted</span>
+            <span><b>{{ citas | length }}</b></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ia-note">{{ I.icon('lock') }}<div>
+      El acceso a este historial queda registrado en la bitácora de auditoría de la plataforma.
+    </div></div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% extends "medico/_base.html" %}
+{% block title %}Transcripción{% endblock %}
+{% block page_title %}Consulta finalizada · transcripción{% endblock %}
+{% block page_sub %}{{ cita.paciente.nombre_completo }} · {{ consulta.inicio_real | fecha_corta }} · {{ cita.tipo_consulta.nombre if cita.tipo_consulta }}{% endblock %}
+{% block topbar_actions %}
+{% if not pendiente %}<a class="btn btn-primary btn-sm" href="/medico/analisis/{{ analisis.id }}">Ver reporte de QA {{ I.icon('chart') }}</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .tr-turnos { display: flex; flex-direction: column; gap: 10px; }
+  .tr-turno { display: flex; gap: 10px; max-width: 82%; transition: opacity .35s ease, transform .35s ease; }
+  .tr-turno.paciente { align-self: flex-end; flex-direction: row-reverse; }
+  .tr-turno.oculto { opacity: 0; transform: translateY(8px); }
+  .tr-av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center;
+           font-size: 11px; font-weight: 700; color: #fff; background: var(--blue-600); }
+  .tr-turno.paciente .tr-av { background: #0b7d92; }
+  .tr-burbuja { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; }
+  .tr-turno.medico .tr-burbuja { border-top-left-radius: 4px; }
+  .tr-turno.paciente .tr-burbuja { background: var(--cyan-100); border-color: transparent; border-top-right-radius: 4px; }
+  .tr-turno.evidencia .tr-burbuja { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok-bg); }
+  .tr-quien { font-size: 11.5px; font-weight: 650; color: var(--text-3); margin-bottom: 2px; }
+  .tr-texto { font-size: 14px; line-height: 1.5; color: var(--text); }
+  .tr-criterios { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .tr-criterios .badge { cursor: help; }
+  .tr-pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
+  .tr-pipeline .step-line { min-width: 14px; }
+</style>
+
+{% if pendiente %}
+<div class="stack">
+  <div class="card">
+    <div class="card-body" style="text-align:center;padding:48px 20px">
+      <div class="tr-spinner"></div>
+      <h3 style="margin:18px 0 6px">Transcribiendo el audio grabado…</h3>
+      <div class="dim" style="max-width:520px;margin:0 auto;font-size:13.5px;line-height:1.55">
+        Se enviaron a AssemblyAI las dos pistas grabadas en la videollamada (su micrófono y el audio del
+        paciente). Al terminar, el motor de reglas evalúa el checklist y esta pantalla se actualiza sola.
+        Suele tardar entre 15 segundos y un par de minutos.</div>
+      <div class="dim mono" id="tr-espera" style="margin-top:14px;font-size:12px"></div>
+    </div>
+  </div>
+</div>
+<style>
+  .tr-spinner { width: 42px; height: 42px; margin: 0 auto; border-radius: 50%;
+    border: 4px solid var(--blue-100); border-top-color: var(--blue-600); animation: tr-giro 0.9s linear infinite; }
+  @keyframes tr-giro { to { transform: rotate(360deg); } }
+</style>
+<script>
+(function () {
+  var t0 = Date.now(), txt = document.getElementById("tr-espera");
+  function revisar() {
+    fetch("/medico/consulta/{{ cita.id }}/transcripcion/estado", { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.listo) location.reload(); else setTimeout(revisar, 3000); })
+      .catch(function () { setTimeout(revisar, 5000); });
+    txt.textContent = Math.round((Date.now() - t0) / 1000) + " s";
+  }
+  setTimeout(revisar, 2000);
+})();
+</script>
+{% else %}
+<div class="stack">
+
+  {% if error_stt %}
+  <div class="alert warn">{{ I.icon('alert') }}<div><div class="title">No se pudo transcribir el audio real</div>
+    {{ error_stt }}</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Qué pasó al cerrar la consulta</h3>
+      <div class="hint">Flujo del módulo de IA y calidad: del audio de la videollamada al reporte de QA.</div>
+    </div></div>
+    <div class="card-body">
+      <div class="tr-pipeline">
+        {% for paso in ['Audio de la videollamada', 'Speech-to-Text (AssemblyAI)', 'Transcripción por hablante', 'Motor de reglas (checklist)', 'Reporte de QA'] %}
+        <div class="step done"><div class="n">{{ I.icon('check') }}</div><div class="l">{{ paso }}</div></div>
+        {% if not loop.last %}<div class="step-line"></div>{% endif %}
+        {% endfor %}
+      </div>
+      <div class="dim" style="font-size:12.5px;margin-top:12px">
+        El audio original se eliminó{% if consulta.audio_eliminado_en %} el {{ consulta.audio_eliminado_en | fecha_hora }}{% endif %}
+        según la política de retención; solo se conserva el texto.
+      </div>
+    </div>
+  </div>
+
+  <div class="grid c4">
+    <div class="stat brand"><div class="label">Turnos de conversación</div>
+      <div class="value">{{ turnos | length }}</div>
+      <div class="foot">{{ turnos | selectattr('hablante', 'equalto', 'medico') | list | length }} del médico ·
+        {{ turnos | selectattr('hablante', 'equalto', 'paciente') | list | length }} del paciente</div></div>
+    <div class="stat"><div class="label">Duración</div>
+      <div class="value" style="font-size:24px">{{ consulta.duracion_texto }}</div>
+      <div class="foot">De la videollamada</div></div>
+    <div class="stat"><div class="label">Participación</div>
+      <div class="value" style="font-size:24px">{{ '%.0f' | format(analisis.pct_habla_medico or 0) }}% · {{ '%.0f' | format(analisis.pct_habla_paciente or 0) }}%</div>
+      <div class="foot">Médico · paciente (estimado por palabras)</div></div>
+    {% set icp = analisis.icp | float if analisis.icp is not none else 0 %}
+    <div class="stat {{ 'ok' if icp >= 90 else ('warn' if icp >= 70 else 'danger') }}"><div class="label">Criterios evidenciados</div>
+      <div class="value">{{ detectados }}/{{ aplicables }}</div>
+      <div class="foot">ICP {{ analisis.icp | pct }}</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>Transcripción de la consulta
+          {% if origen_real %}<span class="badge ok" style="margin-left:8px">{{ I.icon('mic') }} Audio real · AssemblyAI</span>
+          {% endif %}</h3>
+        <div class="hint">Los mensajes con borde verde son evidencia de un criterio del checklist; pasa el cursor sobre el código para ver cuál.</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" type="button" id="tr-repetir">{{ I.icon('history') }} Repetir</button>
+        <button class="btn btn-secondary btn-sm" type="button" id="tr-todo">Mostrar todo</button>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if turnos %}
+      <div class="tr-turnos" id="tr-turnos">
+        {% for t in turnos %}
+        {% set crit = evidencias.get(loop.index0, []) %}
+        <div class="tr-turno {{ t.hablante }} {{ 'evidencia' if crit }}">
+          <div class="tr-av">{{ 'MD' if t.hablante == 'medico' else ('PA' if t.hablante == 'paciente' else '··') }}</div>
+          <div class="tr-burbuja">
+            <div class="tr-quien">{{ 'Médico' if t.hablante == 'medico' else ('Paciente' if t.hablante == 'paciente' else 'Otro') }}
+              {% if t.interrupcion %}<span class="badge warn" style="margin-left:6px">interrupción</span>{% endif %}</div>
+            <div class="tr-texto">{{ t.texto }}</div>
+            {% if crit %}
+            <div class="tr-criterios">
+              {% for r in crit %}<span class="badge {{ 'critical' if r.item.categoria == 'critico' else 'ok' }}" title="{{ r.item.texto }}">{{ I.icon('check') }} {{ r.item.codigo }}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:30px">{{ I.icon('mic') }}
+        <div class="t">Esta consulta no tiene transcripción</div>
+        <div class="d">No se capturó audio de la videollamada (¿se conectó la llamada?) o falta configurar
+          <span class="mono">ASSEMBLYAI_API_KEY</span>. El checklist se evaluó sin evidencia.</div></div>
+      {% endif %}
+    </div>
+    <div class="card-foot">
+      <a class="btn btn-primary" href="/medico/analisis/{{ analisis.id }}">Continuar al reporte de QA</a>
+      <a class="btn btn-ghost" href="/medico">Volver a mi agenda</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cont = document.getElementById("tr-turnos");
+  if (!cont) return;
+  var turnos = Array.prototype.slice.call(cont.children);
+  var temporizadores = [];
+  function limpiar() { temporizadores.forEach(clearTimeout); temporizadores = []; }
+  function mostrarTodo() { limpiar(); turnos.forEach(function (t) { t.classList.remove("oculto"); }); }
+  function reproducir() {
+    limpiar();
+    turnos.forEach(function (t) { t.classList.add("oculto"); });
+    var espera = 300;
+    turnos.forEach(function (t) {
+      temporizadores.push(setTimeout(function () {
+        t.classList.remove("oculto");
+        t.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }, espera));
+      // Más tiempo para los mensajes largos, como si se fueran transcribiendo.
+      espera += Math.min(1800, 450 + t.textContent.trim().length * 9);
+    });
+  }
+  document.getElementById("tr-todo").addEventListener("click", mostrarTodo);
+  document.getElementById("tr-repetir").addEventListener("click", reproducir);
+  reproducir();
+})();
+</script>
+{% endif %}
+{% endblock %}

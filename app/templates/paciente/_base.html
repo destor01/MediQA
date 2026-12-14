@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block nav %}
+<div class="nav-group">
+  <div class="nav-group-title">Atención</div>
+  <a class="nav-item {% if seccion=='inicio' %}active{% endif %}" href="/paciente">{{ I.icon('home') }} Inicio</a>
+  <a class="nav-item {% if seccion=='agendar' %}active{% endif %}" href="/paciente/agendar">{{ I.icon('plus') }} Agendar consulta</a>
+  <a class="nav-item {% if seccion=='citas' %}active{% endif %}" href="/paciente/citas">{{ I.icon('calendar') }} Mis citas</a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">Mi información</div>
+  <a class="nav-item {% if seccion=='historial' %}active{% endif %}" href="/paciente/historial">{{ I.icon('history') }} Historial</a>
+  <a class="nav-item {% if seccion=='recetas' %}active{% endif %}" href="/paciente/recetas">{{ I.icon('pill') }} Mis recetas</a>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "admin/_base.html" %}
+{% block title %}Protocolos{% endblock %}
+{% block page_title %}Protocolos de QA{% endblock %}
+{% block page_sub %}Criterios que el sistema verifica en cada tipo de consulta{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% for p in protocolos %}
+  <div class="card">
+    <div class="card-body">
+      <div class="between" style="flex-wrap:wrap;align-items:flex-start">
+        <div style="min-width:0">
+          <div class="row-wrap mb8">
+            {% if p.tipo_consulta %}<span class="tag">{{ p.tipo_consulta.codigo }}</span>
+            {% else %}<span class="badge violet">Transversal</span>{% endif %}
+            <span class="badge">v{{ p.version }}</span>
+            <span class="badge {{ 'ok' if p.activo else 'muted' }}">{{ 'Activo' if p.activo else 'Inactivo' }}</span>
+            <span class="badge info">{{ p.items | length }} criterios</span>
+            {% set crit = p.items | selectattr('categoria','equalto','critico') | list | length %}
+            {% if crit %}<span class="badge critical">{{ crit }} críticos</span>{% endif %}
+          </div>
+          <h3>{{ p.nombre }}</h3>
+          {% if p.descripcion %}
+            <p class="muted mb0 mt8" style="font-size:13px;max-width:70ch">{{ p.descripcion }}</p>{% endif %}
+        </div>
+        <a class="btn btn-secondary" href="/admin/protocolos/{{ p.id }}">Configurar criterios</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

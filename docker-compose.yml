@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mediqa-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mediqa
+      POSTGRES_DB: mediqa
+    ports:
+      # Publicado en 5433 a propósito: evita chocar con cualquier PostgreSQL
+      # nativo que ya escuche en el 5432 de la máquina.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - mediqa_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mediqa"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Aplicación en contenedor (opcional, perfil «app»). `docker compose up -d` sigue
+  # levantando solo la base, para quien corre la app con ./iniciar.sh.
+  #   docker compose --profile app up -d --build
+  #   docker compose --profile app run --rm app python -m app.seed   (primera vez)
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: mediqa-app
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Dentro de la red de Docker la base se llama «db» y escucha en el 5432.
+      DATABASE_URL: postgresql+psycopg2://postgres:mediqa@db:5432/mediqa
+      TZ: America/Guatemala
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  mediqa_pgdata:

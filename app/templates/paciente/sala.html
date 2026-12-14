@@ -1,0 +1,100 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Teleconsulta{% endblock %}
+{% block page_title %}Teleconsulta{% endblock %}
+{% block page_sub %}{{ cita.medico.nombre_completo }} · {{ cita.fecha_hora | hora }}{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-ghost btn-sm" href="/paciente/cita/{{ cita.id }}">{{ I.icon('arrow-left') }} Volver</a>
+{% endblock %}
+
+{% block content %}
+{% set c = cita.consentimiento %}
+<div class="grid sidebar-right">
+
+  <div class="stack">
+    <div class="card flush">
+      <div class="video-stage" data-sala="{{ cita.id }}" data-rol="paciente" data-ice='{{ ICE_JSON }}'>
+        <video class="remote-video" autoplay playsinline></video>
+        {% if c and c.permite_analisis %}
+        <div class="rec"><i></i> Grabación autorizada</div>
+        {% endif %}
+        <div class="timer mono">Sala de espera</div>
+        <div class="remote">
+          <div class="avatar">{{ cita.medico.nombres[0] }}{{ cita.medico.apellidos[0] }}</div>
+          <div class="n">{{ cita.medico.nombre_completo }}</div>
+          <div class="s">Preparando cámara y micrófono…</div>
+        </div>
+        <div class="self"><video class="self-video" autoplay playsinline muted></video>Su cámara</div>
+      </div>
+      <div class="video-controls">
+        <button class="vc" type="button" data-vc-mic title="Micrófono">{{ I.icon('mic') }}</button>
+        <button class="vc" type="button" data-vc-cam title="Cámara">{{ I.icon('cam') }}</button>
+        <a class="vc hangup" href="/paciente/citas" data-vc-colgar title="Salir">{{ I.icon('phone-off') }}</a>
+      </div>
+      {% if consulta and consulta.proveedor == 'Google Meet' and consulta.enlace_sesion %}
+      <div class="video-alt">¿Problemas con la conexión? También puede
+        <a href="{{ consulta.enlace_sesion }}" target="_blank" rel="noopener">unirse por Google Meet</a>.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="eyebrow mb8">Antes de comenzar</div>
+        <p class="muted mb0" style="font-size:13.5px">
+          Ubíquese en un lugar con buena señal y privacidad. Tenga a mano los medicamentos que
+          esté tomando y cualquier resultado de examen relacionado. Si en algún momento de la
+          consulta siente que su situación es una emergencia, dígalo al profesional y acuda a un
+          servicio presencial.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>Estado del consentimiento</h3></div>
+      <div class="card-body">
+        {% if c and c.permite_analisis %}
+          <div class="alert ok mb16">{{ I.icon('check') }}<div>
+            <div class="title">Análisis de calidad autorizado</div>
+            Se capturará audio, se transcribirá y se analizará el cumplimiento del protocolo.
+          </div></div>
+        {% elif c and c.vigente %}
+          <div class="alert warn mb16">{{ I.icon('alert') }}<div>
+            <div class="title">Consentimiento parcial</div>
+            Algunos permisos no fueron otorgados; el análisis se ejecutará sólo si están los tres.
+          </div></div>
+        {% else %}
+          <div class="alert info mb16">{{ I.icon('info') }}<div>
+            <div class="title">Sin consentimiento registrado</div>
+            La consulta se realizará normalmente, sin captura de audio ni análisis de calidad.
+          </div></div>
+        {% endif %}
+        <a class="btn btn-secondary btn-block btn-sm" href="/paciente/cita/{{ cita.id }}">
+          Gestionar consentimiento</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Detalles</h3></div>
+      <div class="card-body">
+        <div class="stack" style="gap:11px;font-size:13.5px">
+          <div class="between"><span class="muted">Tipo</span>
+            <span>{% if cita.tipo_consulta %}<span class="tag">{{ cita.tipo_consulta.codigo }}</span>{% endif %}</span></div>
+          <div class="between"><span class="muted">Proveedor</span>
+            <span>Videollamada MediQA{% if consulta and consulta.proveedor == 'Google Meet' %} · Meet de respaldo{% endif %}</span></div>
+          <div class="between"><span class="muted">Hora programada</span>
+            <span>{{ cita.fecha_hora | hora }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ia-note">{{ I.icon('shield') }}<div>
+      Ningún contenido generado automáticamente se guarda como información clínica sin la
+      revisión y aprobación del médico.
+    </div></div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/videollamada.js"></script>{% endblock %}

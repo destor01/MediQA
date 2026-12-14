@@ -1,0 +1,65 @@
+{% extends "medico/_base.html" %}
+{% block title %}Disponibilidad{% endblock %}
+{% block page_title %}Mi disponibilidad{% endblock %}
+{% block page_sub %}Las franjas que los pacientes pueden reservar se generan a partir de estos bloques{% endblock %}
+{% block content_class %}narrow{% endblock %}
+
+{% set DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'] %}
+
+{% block content %}
+<div class="stack">
+
+  <div class="card flush">
+    <div class="card-head"><h3>Bloques de atención</h3>
+      <span class="badge info">{{ bloques | length }} bloques</span></div>
+    {% if bloques %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Día</th><th>Desde</th><th>Hasta</th><th>Franjas de 30 min</th><th></th></tr></thead>
+      <tbody>
+      {% for b in bloques %}
+      <tr>
+        <td style="font-weight:600">{{ DIAS[b.dia_semana] }}</td>
+        <td>{{ b.hora_inicio.strftime('%H:%M') }}</td>
+        <td>{{ b.hora_fin.strftime('%H:%M') }}</td>
+        <td><span class="badge">{{ ((b.hora_fin.hour * 60 + b.hora_fin.minute)
+                                   - (b.hora_inicio.hour * 60 + b.hora_inicio.minute)) // 30 }}</span></td>
+        <td class="tight">
+          <form method="post" action="/medico/disponibilidad/{{ b.id }}/quitar"
+                data-confirmar="¿Quitar este bloque de disponibilidad?">
+            <button class="btn btn-ghost btn-sm" type="submit">Quitar</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{{ I.icon('clock') }}
+      <div class="t">Sin disponibilidad declarada</div>
+      <div class="d">Mientras no declare bloques, los pacientes no podrán reservar teleconsultas con usted.</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Agregar bloque</h3></div>
+    <form method="post" action="/medico/disponibilidad">
+      <div class="card-body">
+        <div class="field-row c3">
+          <div class="field"><label for="dia_semana">Día</label>
+            <select id="dia_semana" name="dia_semana">
+              {% for d in DIAS %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}
+            </select></div>
+          <div class="field"><label for="hora_inicio">Desde</label>
+            <input type="time" id="hora_inicio" name="hora_inicio" value="08:00" required></div>
+          <div class="field"><label for="hora_fin">Hasta</label>
+            <input type="time" id="hora_fin" name="hora_fin" value="12:00" required></div>
+        </div>
+        <div class="help">Cada bloque se divide en franjas reservables de 30 minutos.</div>
+      </div>
+      <div class="card-foot">
+        <button class="btn btn-primary" type="submit">{{ I.icon('plus') }} Agregar bloque</button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

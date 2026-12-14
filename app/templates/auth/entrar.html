@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Iniciar sesión{% endblock %}
+
+{% block anon %}
+<div class="auth-wrap">
+
+  <div class="auth-art">
+    <a class="logo" href="/">
+      <img class="logo-img logo-img-lg" src="/static/img/mediqa-logotipo-tagline-blanco.png" alt="MediQA — Atención médica primaria. Acceso y calidad.">
+    </a>
+
+    <div>
+      <h2>Teleconsulta con calidad verificable.</h2>
+      <p>Plataforma de atención médica primaria que integra agenda, videoconsulta, registro
+         clínico y receta digital — y analiza el cumplimiento del protocolo con criterios
+         definidos por la organización.</p>
+    </div>
+
+    <div class="auth-feats">
+      <div class="auth-feat">{{ I.icon('shield') }}
+        <div>El análisis requiere consentimiento explícito del paciente y el audio se elimina
+             tras procesarse.</div></div>
+      <div class="auth-feat">{{ I.icon('sparkles') }}
+        <div>La IA identifica evidencia y redacta borradores; nunca diagnostica ni sustituye
+             el criterio del profesional.</div></div>
+      <div class="auth-feat">{{ I.icon('lock') }}
+        <div>Acceso por rol, mínimo privilegio y trazabilidad de cada acción relevante.</div></div>
+    </div>
+  </div>
+
+  <div class="auth-form">
+    <h1 style="margin-bottom:6px">Iniciar sesión</h1>
+    <p class="muted" style="margin-bottom:24px">Ingrese con las credenciales de su cuenta.</p>
+
+    {% if error %}
+      <div class="alert danger mb16">{{ I.icon('alert') }}<div>{{ error }}</div></div>
+    {% endif %}
+
+    <form method="post" action="/entrar">
+      <div class="field">
+        <label for="correo">Correo electrónico</label>
+        <input type="email" id="correo" name="correo" required autofocus placeholder="nombre@correo.com">
+      </div>
+      <div class="field">
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" name="password" required placeholder="••••••••">
+      </div>
+      <button class="btn btn-brand btn-block btn-lg" type="submit">Entrar</button>
+    </form>
+
+    <p class="muted mt16" style="font-size:13px">
+      ¿Es su primera vez? <a href="/registro">Cree una cuenta de paciente</a>
+    </p>
+
+    <div class="demo-users">
+      <div class="eyebrow mb8">Cuentas de demostración</div>
+      <button type="button" class="demo-user" data-correo="mariana@correo.gt" data-password="paciente123">
+        <div class="avatar sm cyan">MA</div>
+        <div><div class="n">Mariana Alvarado</div><div class="r">Paciente · mariana@correo.gt</div></div>
+      </button>
+      <button type="button" class="demo-user" data-correo="aramirez@mediqa.gt" data-password="medico123">
+        <div class="avatar sm">AR</div>
+        <div><div class="n">Dr. Andrés Ramírez</div><div class="r">Médico · aramirez@mediqa.gt</div></div>
+      </button>
+      <button type="button" class="demo-user" data-correo="admin@mediqa.gt" data-password="admin123">
+        <div class="avatar sm" style="background:linear-gradient(140deg,#7b37e0,#1560e0)">AD</div>
+        <div><div class="n">Administrador</div><div class="r">Administración · admin@mediqa.gt</div></div>
+      </button>
+      <p class="dim" style="font-size:11.5px;margin:8px 0 0">
+        Al seleccionar una cuenta se completan los campos; pulse «Entrar».
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

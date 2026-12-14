@@ -1,0 +1,157 @@
+{% extends "paciente/_base.html" %}
+{% block title %}Detalle de cita{% endblock %}
+{% block page_title %}Teleconsulta del {{ cita.fecha_hora | fecha_corta }}{% endblock %}
+{% block page_sub %}{{ cita.fecha_hora | fecha_larga }} a las {{ cita.fecha_hora | hora }}{% endblock %}
+{% block content_class %}narrow{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-ghost btn-sm" href="/paciente/citas">{{ I.icon('arrow-left') }} Mis citas</a>
+{% endblock %}
+
+{% block content %}
+{% set c = cita.consentimiento %}
+<div class="stack">
+
+  <div class="card">
+    <div class="card-body">
+      <div class="between" style="flex-wrap:wrap;align-items:flex-start">
+        <div class="row" style="gap:13px">
+          <div class="avatar lg">{{ cita.medico.nombres[0] }}{{ cita.medico.apellidos[0] }}</div>
+          <div>
+            <h2>{{ cita.medico.nombre_completo }}</h2>
+            <div class="muted">{{ cita.medico.especialidad }} · Colegiado {{ cita.medico.num_colegiado }}</div>
+            <div class="row-wrap mt8">
+              <span class="badge {{ cita.estado_tono }}">{{ cita.estado_label }}</span>
+              {% if cita.tipo_consulta %}
+                <span class="tag">{{ cita.tipo_consulta.codigo }}</span>
+                <span class="badge">{{ cita.tipo_consulta.nombre }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% if cita.estado == 'programada' %}
+        <div class="stack" style="gap:8px;min-width:200px">
+          <a class="btn btn-primary btn-block" href="/paciente/consulta/{{ cita.id }}">
+            {{ I.icon('video') }} Entrar a la teleconsulta</a>
+          <a class="btn btn-secondary btn-block btn-sm" href="/paciente/cita/{{ cita.id }}/cita.ics">
+            {{ I.icon('calendar') }} Agregar a mi calendario</a>
+          {% if cita.google_event_id and not cita.google_event_id.startswith('gcal_') %}
+          <div class="dim" style="font-size:12px;text-align:center">Invitación enviada a su correo por Google Calendar</div>
+          {% endif %}
+          <form method="post" action="/paciente/cita/{{ cita.id }}/cancelar"
+                data-confirmar="¿Cancelar esta teleconsulta?">
+            <button class="btn btn-ghost btn-block btn-sm" type="submit">Cancelar cita</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if cita.motivo %}
+      <div class="divider"></div>
+      <div class="eyebrow mb8">Motivo indicado por usted</div>
+      <p class="mb0">{{ cita.motivo }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Cuestionario previo -->
+  {% if cita.estado == 'programada' or cita.cuestionario %}
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Cuestionario previo</h3>
+      <div class="hint">Ayuda a su médico a preparar la consulta. Toma 2–3 minutos.</div>
+    </div>
+      {% if cita.cuestionario %}<span class="badge ok">{{ I.icon('check') }} Respondido</span>
+      {% else %}<span class="badge warn">Pendiente</span>{% endif %}
+    </div>
+    <div class="card-body between" style="flex-wrap:wrap;gap:10px">
+      <span class="muted" style="font-size:13.5px">
+        {% if cita.cuestionario %}Enviado el {{ cita.cuestionario.completado_en | fecha_hora }}.
+        {% else %}Aún no lo ha respondido.{% endif %}</span>
+      {% if cita.estado == 'programada' %}
+      <a class="btn {{ 'btn-secondary' if cita.cuestionario else 'btn-primary' }} btn-sm" href="/paciente/cita/{{ cita.id }}/cuestionario">
+        {{ 'Modificar respuestas' if cita.cuestionario else 'Responder ahora' }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Consentimiento — RF-26 -->
+  <div class="card">
+    <div class="card-head"><div>
+      <h3>Consentimiento para grabación y análisis</h3>
+      <div class="hint">Puede otorgarlo o revocarlo en cualquier momento, antes o después de la consulta.</div>
+    </div>
+      {% if c and c.vigente %}<span class="badge ok">{{ I.icon('check') }} Otorgado</span>
+      {% elif c and c.revocado_en %}<span class="badge danger">Revocado</span>
+      {% else %}<span class="badge warn">Pendiente</span>{% endif %}
+    </div>
+
+    <form method="post" action="/paciente/cita/{{ cita.id }}/consentimiento">
+      <div class="card-body">
+        <div class="alert info mb16">{{ I.icon('info') }}<div>
+          La teleconsulta se realiza con normalidad aunque no otorgue estos permisos.
+          Si no los otorga, simplemente no se captura audio ni se ejecuta ningún análisis de calidad.
+        </div></div>
+
+        <label class="check">
+          <input type="checkbox" name="grabacion" value="1" {% if c and c.grabacion %}checked{% endif %}>
+          <div><div class="t">Autorizo la captura de audio de la teleconsulta</div>
+            <div class="d">El audio se procesa de forma temporal y se elimina una vez generada la
+              transcripción, según la política de retención definida.</div></div>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" name="transcripcion" value="1" {% if c and c.transcripcion %}checked{% endif %}>
+          <div><div class="t">Autorizo la transcripción del audio a texto</div>
+            <div class="d">La transcripción queda asociada a mi consulta con controles de acceso y
+              retención propios.</div></div>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" name="analisis_qa" value="1" {% if c and c.analisis_qa %}checked{% endif %}>
+          <div><div class="t">Autorizo el análisis de calidad del proceso de atención</div>
+            <div class="d">Se verifica si se abordaron los elementos definidos en el protocolo y se
+              generan indicadores objetivos de la interacción. No evalúa mi diagnóstico ni
+              califica clínicamente al profesional.</div></div>
+        </label>
+
+        <div class="ia-note mt16">{{ I.icon('sparkles') }}<div>
+          El resumen que se genere a partir de la transcripción es un <b>borrador</b>. No forma parte
+          de su registro clínico hasta que el médico lo revisa y lo aprueba explícitamente.
+        </div></div>
+      </div>
+
+      <div class="card-foot">
+        <button class="btn btn-primary" type="submit">Guardar consentimiento</button>
+        {% if c and c.vigente %}
+          <form method="post" action="/paciente/cita/{{ cita.id }}/revocar-consentimiento"
+                data-confirmar="¿Revocar el consentimiento para esta consulta?" style="display:inline">
+            <button class="btn btn-ghost" type="submit">Revocar</button>
+          </form>
+          <span class="dim grow right" style="font-size:12px">
+            Otorgado el {{ c.otorgado_en | fecha_hora }}</span>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Detalles de la sesión</h3></div>
+    <div class="card-body">
+      <table class="data" style="margin:-6px 0">
+        <tr><td class="muted" style="width:210px">Proveedor de videoconferencia</td>
+            <td>{{ cita.consulta.proveedor if cita.consulta else '—' }}</td></tr>
+        <tr><td class="muted">Enlace de la sesión</td>
+            <td class="mono" style="word-break:break-all">
+              {{ cita.consulta.enlace_sesion if cita.consulta else '—' }}</td></tr>
+        <tr><td class="muted">Evento en calendario</td>
+            <td>{% if cita.google_event_id %}<span class="badge ok">Sincronizado</span>
+                <span class="mono dim" style="font-size:11.5px">{{ cita.google_event_id }}</span>
+                {% else %}<span class="badge">Pendiente de sincronizar</span>{% endif %}</td></tr>
+        <tr><td class="muted">Reservada el</td><td>{{ cita.creado_en | fecha_hora }}</td></tr>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
